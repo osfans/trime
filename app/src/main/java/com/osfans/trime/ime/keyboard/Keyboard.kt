@@ -391,6 +391,14 @@ class Keyboard(
             isShifted &&
                 !modifier.hasFlag(KeyEvent.META_CTRL_ON or KeyEvent.META_ALT_ON or KeyEvent.META_SYM_ON or KeyEvent.META_META_ON)
 
+    /** 方向键触发光标移动时是否暂时保持 Shift 状态（用于 hook_shift_arrow） */
+    var isShiftHooked = false
+        private set
+
+    fun setShiftHooked(hooked: Boolean) {
+        isShiftHooked = hooked
+    }
+
     /**
      * 设置Shift键状态（用于自动大写）
      *
@@ -434,6 +442,8 @@ class Keyboard(
     fun resetShift() {
         mShiftKey?.setOn(false)
         setModifier(KeyEvent.META_SHIFT_ON, false)
+        // A pending arrow hook must not outlive the Shift state it protected.
+        setShiftHooked(false)
     }
 
     fun refreshModifier(): Boolean {

@@ -194,6 +194,7 @@ class KeyView(
 
     private fun processKeyAction(action: KeyAction, behavior: KeyBehavior) {
         if (action.isModifierKey) {
+            keyboard.setShiftHooked(false)
             keyboard.clickModifierKey(
                 action.isShiftLock xor (behavior == KeyBehavior.LONG_CLICK),
                 action.modifierKeyOnMask,
@@ -214,7 +215,11 @@ class KeyView(
             false
         }
 
-        if (!hookArrow) {
+        if (hookArrow) {
+            // Keep Shift across the selection update caused by the arrow key.
+            keyboard.setShiftHooked(keyboard.isShifted)
+        } else {
+            keyboard.setShiftHooked(false)
             if (keyboard.refreshModifier()) {
                 keyboardView.invalidateAllKeys()
             }
