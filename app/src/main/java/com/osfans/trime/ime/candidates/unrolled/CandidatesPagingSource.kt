@@ -8,11 +8,11 @@ package com.osfans.trime.ime.candidates.unrolled
 import androidx.paging.PagingSource
 import androidx.paging.PagingState
 import com.osfans.trime.core.CandidateProto
-import com.osfans.trime.daemon.RimeSession
+import com.osfans.trime.daemon.RimeConnection
 import timber.log.Timber
 
 class CandidatesPagingSource(
-    val rime: RimeSession,
+    val rime: RimeConnection,
     val total: Int,
     val offset: Int,
 ) : PagingSource<Int, CandidateProto>() {

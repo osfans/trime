@@ -22,7 +22,7 @@ import androidx.lifecycle.lifecycleScope
 import com.osfans.trime.R
 import com.osfans.trime.core.Candidates
 import com.osfans.trime.core.RimeMessage
-import com.osfans.trime.daemon.RimeSession
+import com.osfans.trime.daemon.RimeConnection
 import com.osfans.trime.daemon.launchOnReady
 import com.osfans.trime.data.clip.ClipboardEntity
 import com.osfans.trime.data.clip.ClipboardHelper
@@ -71,7 +71,7 @@ class InputBarDelegate(override val di: DI) :
     private val windowManager: BoardWindowManager by instance()
     private val commonKeyboardActionListener: CommonKeyboardActionListener by instance()
     private val candidate: CompactCandidateDelegate by instance()
-    private val rime: RimeSession by instance()
+    private val rime: RimeConnection by instance()
 
     val themedHeight = theme.style.run { candidateViewHeight + commentHeight }
 

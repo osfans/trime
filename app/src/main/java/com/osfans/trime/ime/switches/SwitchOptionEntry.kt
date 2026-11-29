@@ -7,7 +7,7 @@ package com.osfans.trime.ime.switches
 
 import androidx.annotation.DrawableRes
 import com.osfans.trime.core.RimeSchema
-import com.osfans.trime.daemon.RimeSession
+import com.osfans.trime.daemon.RimeConnection
 
 sealed class SwitchOptionEntry(
     val label: String,
@@ -30,7 +30,7 @@ sealed class SwitchOptionEntry(
     ) : SwitchOptionEntry(label, icon)
 
     companion object {
-        fun fromSwitch(rime: RimeSession, it: RimeSchema.Switch): Custom? {
+        fun fromSwitch(rime: RimeConnection, it: RimeSchema.Switch): Custom? {
             val labels = it.states
             if (labels.size <= 1) return null
             return if (it.name.isNotEmpty()) {

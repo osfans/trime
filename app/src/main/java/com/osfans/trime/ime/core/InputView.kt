@@ -21,7 +21,7 @@ import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
 import com.osfans.trime.core.CompositionProto
 import com.osfans.trime.core.RimeMessage
-import com.osfans.trime.daemon.RimeSession
+import com.osfans.trime.daemon.RimeConnection
 import com.osfans.trime.data.prefs.AppPrefs
 import com.osfans.trime.data.theme.Theme
 import com.osfans.trime.data.theme.ThemeScope
@@ -74,7 +74,7 @@ import splitties.views.imageDrawable
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
 class InputView(
     service: TrimeInputMethodService,
-    rime: RimeSession,
+    rime: RimeConnection,
     scope: ThemeScope,
 ) : BaseInputView(service, rime, scope),
     DIAware {
@@ -117,7 +117,7 @@ class InputView(
         bindInstance<ThemeScope> { scope }
         bindInstance<Theme> { scope.theme }
         bindInstance<TrimeInputMethodService> { service }
-        bindInstance<RimeSession> { rime }
+        bindInstance<RimeConnection> { rime }
         bindSingleton { InputBroadcaster() }
         bindSingleton { FloatingKeyboardDelegate(di) }
         bindSingleton { PopupDelegate(di) }

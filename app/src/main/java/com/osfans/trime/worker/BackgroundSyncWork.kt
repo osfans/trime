@@ -40,13 +40,13 @@ class BackgroundSyncWork(
             Timber.w("Background sync skipped: storage not available")
             return Result.retry()
         }
-        val rime = RimeDaemon.createSession(javaClass.name)
+        val rime = RimeDaemon.connect(javaClass.name)
         try {
             lastSyncStatus = rime.runOnReady { syncUserData() }
             lastSyncTime = System.currentTimeMillis()
             return if (lastSyncStatus) Result.success() else Result.retry()
         } finally {
-            RimeDaemon.destroySession(javaClass.name)
+            RimeDaemon.disconnect(javaClass.name)
         }
     }
 
