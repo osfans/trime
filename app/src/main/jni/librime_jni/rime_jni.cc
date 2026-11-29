@@ -117,6 +117,10 @@ class Rime {
     rime->set_option(session(), key.data(), value);
   }
 
+  void setProperty(const std::string& name, const std::string& value) {
+    rime->set_property(session(), name.c_str(), value.c_str());
+  }
+
   bool getOption(std::string_view key) {
     return rime->get_option(session(), key.data());
   }
@@ -199,32 +203,43 @@ class Rime {
   }
 
   void exit() {
-    session_.reset();
+    pool_.releaseAll();
     rime->finalize();
   }
 
   bool sync() {
-    session_.reset();
+    pool_.releaseAll();
     return rime->sync_user_data();
+  }
+
+  // session pool
+
+  int activateSession(std::string_view app) {
+    return pool_.activate(std::string(app));
+  }
+
+  size_t sessionCount() const { return pool_.size(); }
+
+  /**
+   * Decides whether a librime notification belongs to the currently active
+   * session. Messages without a session id (deploy, maintenance) always pass.
+   */
+  bool shouldForwardNotification(RimeSessionId sessionId) const {
+    if (sessionId == 0) return true;
+    if (pool_.allowForeignNotifications()) return true;
+    return sessionId == pool_.activeId();
   }
 
  private:
   RimeApi* rime;
-  std::shared_ptr<SessionHolder> session_;
+  SessionPool pool_;
 
   RimeSessionId session(bool requestNewSession = true) {
-    if (!session_ && requestNewSession) {
-      try {
-        auto newSession = std::make_shared<SessionHolder>();
-        session_ = newSession;
-      } catch (...) {
-        session_ = nullptr;
-      }
+    if (!pool_.hasActive() && requestNewSession) {
+      // keep the legacy behaviour of lazily creating the shared session
+      pool_.activate("");
     }
-    if (!session_) {
-      return 0;
-    }
-    return session_->id();
+    return pool_.activeId();
   }
 };
 
@@ -248,6 +263,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_osfans_trime_core_Rime_startupRime(
   auto notificationHandler = [](void* context_object, RimeSessionId session_id,
                                 const char* message_type,
                                 const char* message_value) {
+    if (!Rime::Instance().shouldForwardNotification(session_id)) return;
     auto env = GlobalRef->AttachEnv();
     int type = 0;  // unknown
     if (strcmp(message_type, "schema") == 0) {
@@ -293,6 +309,21 @@ extern "C" JNIEXPORT jboolean JNICALL
 Java_com_osfans_trime_core_Rime_syncRimeUserData(JNIEnv* env,
                                                  jclass /* thiz */) {
   return Rime::Instance().sync();
+}
+
+// session pool
+extern "C" JNIEXPORT jint JNICALL
+Java_com_osfans_trime_core_Rime_activateRimeSession(JNIEnv* env,
+                                                    jclass /* thiz */,
+                                                    jstring app) {
+  // null asks for the session shared by every app
+  return Rime::Instance().activateSession(app ? *CString(env, app) : "");
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_osfans_trime_core_Rime_rimeSessionCount(JNIEnv* env,
+                                                 jclass /* thiz */) {
+  return static_cast<jint>(Rime::Instance().sessionCount());
 }
 
 // input
@@ -343,6 +374,12 @@ extern "C" JNIEXPORT jboolean JNICALL
 Java_com_osfans_trime_core_Rime_getRimeOption(JNIEnv* env, jclass /* thiz */,
                                               jstring option) {
   return Rime::Instance().getOption(*CString(env, option));
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_osfans_trime_core_Rime_setRimeProperty(JNIEnv* env, jclass /* thiz */,
+                                                jstring name, jstring value) {
+  Rime::Instance().setProperty(CString(env, name), CString(env, value));
 }
 
 extern "C" JNIEXPORT jobjectArray JNICALL
