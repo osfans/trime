@@ -15,6 +15,19 @@ class RimeConfig private constructor(
 
     fun getString(key: String) = getRimeConfigString(peer, key)
 
+    fun getBool(key: String): Boolean? = getRimeConfigBool(peer, key)
+
+    /** Values of the members of the map at [key], for the ones non-null. */
+    fun <V : Any> getMap(key: String, getMember: RimeConfig.(String) -> V?): Map<String, V> {
+        val paths = getRimeConfigMapItemPath(peer, key)
+        val values = LinkedHashMap<String, V>(paths.size)
+        for (path in paths) {
+            val value = getMember(this, path) ?: continue
+            values[path.substringAfterLast('/')] = value
+        }
+        return values
+    }
+
     fun <E : Any> getList(key: String, getAction: RimeConfig.(String) -> E?): List<E> {
         val paths = getRimeConfigListItemPath(peer, key)
         val values = ArrayList<E>(paths.size)
@@ -55,10 +68,16 @@ class RimeConfig private constructor(
         private external fun getRimeConfigInt(peer: Long, key: String): Int?
 
         @JvmStatic
+        private external fun getRimeConfigBool(peer: Long, key: String): Boolean?
+
+        @JvmStatic
         private external fun getRimeConfigString(peer: Long, key: String): String?
 
         @JvmStatic
         private external fun getRimeConfigListItemPath(peer: Long, key: String): Array<String>
+
+        @JvmStatic
+        private external fun getRimeConfigMapItemPath(peer: Long, key: String): Array<String>
 
         @JvmStatic
         private external fun setRimeConfigBool(peer: Long, key: String, value: Boolean)

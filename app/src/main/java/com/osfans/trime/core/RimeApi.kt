@@ -24,6 +24,30 @@ interface RimeApi {
 
     suspend fun isEmpty(): Boolean
 
+    /**
+     * Makes the session of [pkgName] the active one, creating it when
+     * needed; null asks for the session shared by every app. A no-op when that
+     * session is already active. A failure is only logged: the previous session
+     * stays active, so the next focus retries.
+     */
+    suspend fun activateSession(pkgName: String?)
+
+    /**
+     * Whether the session of [pkgName] still has to be activated, so the state
+     * read now would be that of the previous one. Native-free, any thread.
+     */
+    fun isSessionPending(pkgName: String?): Boolean
+
+    /**
+     * Forces ASCII for an editor that requires it, remembering the mode to put
+     * back. The saved mode belongs to the current session and is released when
+     * that session is left, so it never leaks into another app.
+     */
+    suspend fun forceAsciiMode()
+
+    /** Puts back the mode [forceAsciiMode] replaced; false when nothing was forced. */
+    suspend fun restoreAsciiMode(): Boolean
+
     suspend fun deploy()
 
     suspend fun updateConfig()

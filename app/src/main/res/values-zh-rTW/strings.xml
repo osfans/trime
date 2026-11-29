@@ -256,6 +256,9 @@
     <string name="preferred_voice_input">首選語音輸入法</string>
     <string name="no_voice_input_installed">尚未安裝語音輸入法</string>
     <string name="inline_suggestions">顯示內嵌自動填充建議</string>
+    <string name="shared_input_state">按應用程式區分輸入狀態</string>
+    <string name="shared_input_state_global">所有應用程式共用</string>
+    <string name="shared_input_state_per_app">各應用程式互不影響</string>
     <string name="update_config">更新設定</string>
     <string name="share">分享</string>
     <string name="word_segment">分詞</string>

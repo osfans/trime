@@ -259,6 +259,9 @@
     <string name="preferred_voice_input">Preferred voice input method</string>
     <string name="no_voice_input_installed">No voice input methods installed</string>
     <string name="inline_suggestions">Show inline autofill suggestions</string>
+    <string name="shared_input_state">Input state per app</string>
+    <string name="shared_input_state_global">Shared by all apps</string>
+    <string name="shared_input_state_per_app">Separate for each app</string>
     <string name="update_config">Update configuration</string>
     <string name="share">Share</string>
     <string name="word_segment">Word segmentation</string>

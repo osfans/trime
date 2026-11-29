@@ -1,5 +1,7 @@
 #include <rime_api.h>
 
+#include <vector>
+
 #include "jni-utils.h"
 
 extern "C" JNIEXPORT jlong JNICALL
@@ -65,6 +67,21 @@ Java_com_osfans_trime_core_RimeConfig_getRimeConfigInt(JNIEnv* env,
   return env->NewObject(GlobalRef->Integer, GlobalRef->IntegerInit, value);
 }
 
+extern "C" JNIEXPORT jobject JNICALL
+Java_com_osfans_trime_core_RimeConfig_getRimeConfigBool(JNIEnv* env,
+                                                        jclass /* thiz */,
+                                                        jlong peer,
+                                                        jstring key) {
+  auto api = rime_get_api();
+  Bool value = False;
+  if (!api->config_get_bool(reinterpret_cast<RimeConfig*>(peer),
+                            CString(env, key), &value)) {
+    return nullptr;
+  }
+  return env->NewObject(GlobalRef->Boolean, GlobalRef->BooleanInit,
+                        value != False ? JNI_TRUE : JNI_FALSE);
+}
+
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_osfans_trime_core_RimeConfig_getRimeConfigString(JNIEnv* env,
                                                           jclass /* thiz */,
@@ -92,6 +109,29 @@ Java_com_osfans_trime_core_RimeConfig_getRimeConfigListItemPath(
     env->SetObjectArrayElement(array, i++, JString(env, iter.path));
   }
   api->config_end(&iter);
+  return array;
+}
+
+extern "C" JNIEXPORT jobjectArray JNICALL
+Java_com_osfans_trime_core_RimeConfig_getRimeConfigMapItemPath(
+    JNIEnv* env, jclass /* thiz */, jlong peer, jstring key) {
+  auto api = rime_get_api();
+  auto config = reinterpret_cast<RimeConfig*>(peer);
+  auto cKey = CString(env, key);
+  std::vector<std::string> paths;
+  RimeConfigIterator iter;
+  if (api->config_begin_map(&iter, config, cKey)) {
+    while (api->config_next(&iter)) {
+      if (iter.path) paths.emplace_back(iter.path);
+    }
+    api->config_end(&iter);
+  }
+  auto array = env->NewObjectArray(static_cast<jsize>(paths.size()),
+                                   GlobalRef->String, nullptr);
+  for (size_t i = 0; i < paths.size(); ++i) {
+    env->SetObjectArrayElement(array, static_cast<jsize>(i),
+                               JString(env, paths[i]));
+  }
   return array;
 }
 
