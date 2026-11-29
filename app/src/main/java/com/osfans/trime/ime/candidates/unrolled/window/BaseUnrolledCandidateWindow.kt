@@ -14,7 +14,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.recyclerview.widget.RecyclerView
-import com.osfans.trime.daemon.RimeSession
+import com.osfans.trime.daemon.RimeConnection
 import com.osfans.trime.daemon.launchOnReady
 import com.osfans.trime.data.theme.Theme
 import com.osfans.trime.data.theme.ThemeScope
@@ -43,7 +43,7 @@ abstract class BaseUnrolledCandidateWindow(di: DI) :
     BoardWindow.NoBarBoardWindow(di),
     InputBroadcastReceiver {
     protected val service: TrimeInputMethodService by instance()
-    protected val rime: RimeSession by instance()
+    protected val rime: RimeConnection by instance()
     protected val scope: ThemeScope by instance()
     private val inputView: InputView by instance()
     private val bar: InputBarDelegate by instance()

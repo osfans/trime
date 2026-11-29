@@ -15,7 +15,7 @@ import com.osfans.trime.R
 import com.osfans.trime.core.KeyModifiers
 import com.osfans.trime.core.RimeApi
 import com.osfans.trime.core.RimeKeyEvent
-import com.osfans.trime.daemon.RimeSession
+import com.osfans.trime.daemon.RimeConnection
 import com.osfans.trime.daemon.launchOnReady
 import com.osfans.trime.data.prefs.AppPrefs
 import com.osfans.trime.data.theme.ColorManager
@@ -51,7 +51,7 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
     private val context: ContextThemeWrapper by instance()
     private val service: TrimeInputMethodService by instance()
     private val theme: Theme by instance()
-    private val rime: RimeSession by instance()
+    private val rime: RimeConnection by instance()
     private val windowManager: BoardWindowManager by instance()
     private val keyboardWindow: KeyboardWindow by instance()
     private val liquidWindow: LiquidWindow by instance()

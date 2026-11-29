@@ -18,7 +18,7 @@ class RimeIntentReceiver : BroadcastReceiver() {
         context: Context,
         intent: Intent,
     ) {
-        val rime = RimeDaemon.getFirstSessionOrNull() ?: return Timber.w("No active rime session, skipping")
+        val rime = RimeDaemon.getFirstConnectionOrNull() ?: return Timber.w("No active rime session, skipping")
         Timber.i("Received broadcast ${intent.action}")
         when (intent.action) {
             ACTION_DEPLOY -> {

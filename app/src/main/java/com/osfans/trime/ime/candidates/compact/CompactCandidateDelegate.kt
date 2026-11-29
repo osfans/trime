@@ -14,7 +14,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.flexbox.FlexboxLayoutManager
 import com.osfans.trime.R
 import com.osfans.trime.core.Candidates
-import com.osfans.trime.daemon.RimeSession
+import com.osfans.trime.daemon.RimeConnection
 import com.osfans.trime.daemon.launchOnReady
 import com.osfans.trime.data.prefs.AppPrefs
 import com.osfans.trime.data.theme.Theme
@@ -38,7 +38,7 @@ class CompactCandidateDelegate(override val di: DI) :
     DIAware,
     InputBroadcastReceiver {
     private val context: ContextThemeWrapper by instance()
-    private val rime: RimeSession by instance()
+    private val rime: RimeConnection by instance()
     private val scope: ThemeScope by instance()
     private val inputView: InputView by instance()
     private val bar: InputBarDelegate by instance()

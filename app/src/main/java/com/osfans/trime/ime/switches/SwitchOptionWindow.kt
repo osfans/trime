@@ -15,7 +15,7 @@ import com.osfans.trime.core.RimeApi
 import com.osfans.trime.core.RimeConfig
 import com.osfans.trime.core.RimeMessage
 import com.osfans.trime.core.SchemaItem
-import com.osfans.trime.daemon.RimeSession
+import com.osfans.trime.daemon.RimeConnection
 import com.osfans.trime.daemon.launchOnReady
 import com.osfans.trime.data.theme.Theme
 import com.osfans.trime.data.theme.ThemeScope
@@ -41,7 +41,7 @@ class SwitchOptionWindow(di: DI) :
     BoardWindow.BarBoardWindow(di),
     InputBroadcastReceiver {
     private val service: TrimeInputMethodService by instance()
-    private val rime: RimeSession by instance()
+    private val rime: RimeConnection by instance()
     private val scope: ThemeScope by instance()
     private val theme: Theme get() = scope.theme
 

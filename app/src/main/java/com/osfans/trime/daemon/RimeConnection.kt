@@ -10,7 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 /**
  * A interface to run different operations on RimeApi
  */
-interface RimeSession {
+interface RimeConnection {
     /**
      * Run an operation immediately
      * The suspended [block] will be executed in caller's thread.

@@ -63,7 +63,7 @@ class TrimeApplication :
             if (intent.action != Intent.ACTION_USER_UNLOCKED) return
             if (!isDirectBootMode) return
             Timber.d("Device unlocked, app will exit now and restart to normal mode")
-            RimeDaemon.getFirstSessionOrNull()?.also {
+            RimeDaemon.getFirstConnectionOrNull()?.also {
                 // try to shutdown rime gracefully
                 RimeDaemon.stopRime()
             }
