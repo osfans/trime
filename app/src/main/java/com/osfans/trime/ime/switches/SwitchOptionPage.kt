@@ -24,7 +24,7 @@ import com.osfans.trime.ime.bar.ui.ToolButton
 import com.osfans.trime.ime.broadcast.InputBroadcastReceiver
 import com.osfans.trime.ime.core.TrimeInputMethodService
 import com.osfans.trime.ime.dialog.EnabledSchemaPickerDialog
-import com.osfans.trime.ime.window.BoardWindow
+import com.osfans.trime.ime.page.InputPage
 import com.osfans.trime.ui.main.settings.ThemePickerDialog
 import com.osfans.trime.util.AppUtils
 import kotlinx.coroutines.launch
@@ -38,8 +38,8 @@ import splitties.views.dsl.core.add
 import splitties.views.dsl.recyclerview.recyclerView
 import splitties.views.recyclerview.gridLayoutManager
 
-class SwitchOptionWindow(di: DI) :
-    BoardWindow.BarBoardWindow(di),
+class SwitchOptionPage(di: DI) :
+    InputPage.Bar(di),
     InputBroadcastReceiver {
     private val service: TrimeInputMethodService by instance()
     private val rime: RimeConnection by instance()
@@ -102,7 +102,7 @@ class SwitchOptionWindow(di: DI) :
 
     private val adapter: SwitchOptionAdapter by lazy {
         object : SwitchOptionAdapter() {
-            override val scope: ThemeScope = this@SwitchOptionWindow.scope
+            override val scope: ThemeScope = this@SwitchOptionPage.scope
 
             override fun onItemClick(
                 view: View,
@@ -169,7 +169,7 @@ class SwitchOptionWindow(di: DI) :
     val view by lazy {
         context.recyclerView {
             layoutManager = gridLayoutManager(4)
-            adapter = this@SwitchOptionWindow.adapter
+            adapter = this@SwitchOptionPage.adapter
         }
     }
 

@@ -49,7 +49,7 @@ object FavoriteHelper : CoroutineScope by CoroutineScope(SupervisorJob() + Dispa
      *
      * Favorites keep plain text only, so callers must never pass the text of a
      * sensitive clip here; hide the action instead (see `ClipboardAdapter` and
-     * `SegmentsWindow`).
+     * `SegmentsPage`).
      */
     fun addNewEntity(text: String) {
         launch {

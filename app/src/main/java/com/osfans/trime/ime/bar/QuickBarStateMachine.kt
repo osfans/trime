@@ -31,7 +31,7 @@ object QuickBarStateMachine {
             from(Always) transitTo Candidate on (CandidateEmpty to false)
             from(Candidate) transitTo Always on (CandidateEmpty to true)
         }),
-        BarBoardWindowAttached({
+        BarAttached({
             from(Always) transitTo Tab
             from(Candidate) transitTo Tab
         }),

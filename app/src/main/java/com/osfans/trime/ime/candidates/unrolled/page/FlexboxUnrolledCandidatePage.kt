@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-package com.osfans.trime.ime.candidates.unrolled.window
+package com.osfans.trime.ime.candidates.unrolled.page
 
 import android.view.Gravity
 import android.view.ViewGroup
@@ -16,13 +16,13 @@ import com.osfans.trime.ime.candidates.CandidateViewHolder
 import com.osfans.trime.ime.candidates.unrolled.PagingCandidateViewAdapter
 import com.osfans.trime.ime.candidates.unrolled.UnrolledCandidateLayout
 import com.osfans.trime.ime.candidates.unrolled.decoration.FlexboxHorizontalDecoration
-import com.osfans.trime.ime.window.BoardWindow
+import com.osfans.trime.ime.page.InputPage
 import org.kodein.di.DI
 import splitties.dimensions.dp
 import splitties.views.dsl.core.wrapContent
 
-class FlexboxUnrolledCandidateWindow(di: DI) : BaseUnrolledCandidateWindow(di) {
-    override fun exitAnimation(nextWindow: BoardWindow): Transition = Slide().apply {
+class FlexboxUnrolledCandidatePage(di: DI) : BaseUnrolledCandidatePage(di) {
+    override fun exitAnimation(nextWindow: InputPage): Transition = Slide().apply {
         slideEdge = Gravity.TOP
     }
 
@@ -61,8 +61,8 @@ class FlexboxUnrolledCandidateWindow(di: DI) : BaseUnrolledCandidateWindow(di) {
 
     override fun onCreateCandidateLayout(): UnrolledCandidateLayout = UnrolledCandidateLayout(context, scope).apply {
         recyclerView.apply {
-            adapter = this@FlexboxUnrolledCandidateWindow.adapter
-            layoutManager = this@FlexboxUnrolledCandidateWindow.layoutManager
+            adapter = this@FlexboxUnrolledCandidatePage.adapter
+            layoutManager = this@FlexboxUnrolledCandidatePage.layoutManager
             addItemDecoration(FlexboxHorizontalDecoration(separatorDrawable))
         }
     }

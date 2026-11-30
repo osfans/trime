@@ -22,8 +22,8 @@ import com.osfans.trime.ime.broadcast.EnterKeyDisplayDelegate
 import com.osfans.trime.ime.broadcast.InputBroadcastReceiver
 import com.osfans.trime.ime.core.TrimeInputMethodService
 import com.osfans.trime.ime.keyboard.KeyboardPrefs.isLandscapeMode
+import com.osfans.trime.ime.page.InputPage
 import com.osfans.trime.ime.popup.PopupDelegate
-import com.osfans.trime.ime.window.BoardWindow
 import com.osfans.trime.ime.window.ResidentWindow
 import com.osfans.trime.util.isLandscape
 import kotlinx.coroutines.channels.BufferOverflow
@@ -40,8 +40,8 @@ import splitties.views.dsl.core.lParams
 import splitties.views.dsl.core.matchParent
 import timber.log.Timber
 
-class KeyboardWindow(di: DI) :
-    BoardWindow.NoBarBoardWindow(di),
+class KeyboardPage(di: DI) :
+    InputPage.NoBar(di),
     ResidentWindow,
     InputBroadcastReceiver {
     private val service: TrimeInputMethodService by instance()
@@ -104,7 +104,7 @@ class KeyboardWindow(di: DI) :
     }
 
     override val key: ResidentWindow.Key
-        get() = KeyboardWindow
+        get() = KeyboardPage
 
     private val presetKeyboardIds = theme.presetKeyboards.keys.toList()
     private var currentKeyboardId = ""

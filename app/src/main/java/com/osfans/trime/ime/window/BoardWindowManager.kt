@@ -13,7 +13,8 @@ import androidx.transition.TransitionManager
 import androidx.transition.TransitionSet
 import com.osfans.trime.R
 import com.osfans.trime.ime.broadcast.InputBroadcaster
-import com.osfans.trime.ime.keyboard.KeyboardWindow
+import com.osfans.trime.ime.keyboard.KeyboardPage
+import com.osfans.trime.ime.page.InputPage
 import org.kodein.di.DI
 import org.kodein.di.DIAware
 import org.kodein.di.instance
@@ -27,9 +28,9 @@ class BoardWindowManager(override val di: DI) : DIAware {
     private val context by instance<ContextThemeWrapper>()
     private val broadcaster by instance<InputBroadcaster>()
 
-    private val cachedResidentWindows = mutableMapOf<ResidentWindow.Key, Pair<BoardWindow, View?>>()
+    private val cachedResidentWindows = mutableMapOf<ResidentWindow.Key, Pair<InputPage, View?>>()
 
-    private var currentWindow: BoardWindow? = null
+    private var currentWindow: InputPage? = null
     private var currentView: View? = null
 
     private fun prepareAnimation(
@@ -53,7 +54,7 @@ class BoardWindowManager(override val di: DI) : DIAware {
     fun <R> cacheResidentWindow(
         window: R,
         createView: Boolean = false,
-    ) where R : BoardWindow, R : ResidentWindow {
+    ) where R : InputPage, R : ResidentWindow {
         if (window.key in cachedResidentWindows) {
             if (cachedResidentWindows[window.key]!!.first === window) {
                 Timber.d("Skip adding resident window $window")
@@ -72,7 +73,7 @@ class BoardWindowManager(override val di: DI) : DIAware {
         } ?: throw IllegalStateException("$windowKey is not a known resident window key")
     }
 
-    fun attachWindow(window: BoardWindow) {
+    fun attachWindow(window: InputPage) {
         if (window === currentWindow) {
             Timber.d("Skip attaching $window")
         }
@@ -118,7 +119,7 @@ class BoardWindowManager(override val di: DI) : DIAware {
         broadcaster.onWindowAttached(window)
     }
 
-    private fun createWindowView(window: BoardWindow): View = if (window is ResidentWindow) {
+    private fun createWindowView(window: InputPage): View = if (window is ResidentWindow) {
         cachedResidentWindows[window.key]?.second ?: window
             .onCreateView()
             .also { cachedResidentWindows[window.key] = window to it }
@@ -128,15 +129,15 @@ class BoardWindowManager(override val di: DI) : DIAware {
     }
 
     /** A window that failed right after being added leaves no view on screen, so put the keyboard back. */
-    private fun recoverFromAttachFailure(failedWindow: BoardWindow, failedView: View) {
+    private fun recoverFromAttachFailure(failedWindow: InputPage, failedView: View) {
         view.removeView(failedView)
         currentView = null
         currentWindow = null
         if (failedWindow !is ResidentWindow) {
             broadcaster.removeReceiver(failedWindow)
         }
-        if (failedWindow !is KeyboardWindow) {
-            attachWindow(KeyboardWindow)
+        if (failedWindow !is KeyboardPage) {
+            attachWindow(KeyboardPage)
         }
     }
 
@@ -147,5 +148,5 @@ class BoardWindowManager(override val di: DI) : DIAware {
 
     val view: FrameLayout by lazy { context.frameLayout(R.id.input_window) }
 
-    fun isAttached(window: BoardWindow) = currentWindow === window
+    fun isAttached(window: InputPage) = currentWindow === window
 }

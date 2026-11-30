@@ -35,10 +35,10 @@ import com.osfans.trime.ime.composition.PreeditDelegate
 import com.osfans.trime.ime.keyboard.CommonKeyboardActionListener
 import com.osfans.trime.ime.keyboard.FloatingKeyboardDelegate
 import com.osfans.trime.ime.keyboard.FloatingKeyboardGeometry
+import com.osfans.trime.ime.keyboard.KeyboardPage
 import com.osfans.trime.ime.keyboard.KeyboardPrefs.isLandscapeMode
-import com.osfans.trime.ime.keyboard.KeyboardWindow
 import com.osfans.trime.ime.popup.PopupDelegate
-import com.osfans.trime.ime.symbol.LiquidWindow
+import com.osfans.trime.ime.symbol.LiquidPage
 import com.osfans.trime.ime.window.BoardWindowManager
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -127,8 +127,8 @@ class InputView(
         bindSingleton { BoardWindowManager(di) }
         bindSingleton { InputBarDelegate(di) }
         bindSingleton { CompactCandidateDelegate(di) }
-        bindSingleton { KeyboardWindow(di) }
-        bindSingleton { LiquidWindow(di) }
+        bindSingleton { KeyboardPage(di) }
+        bindSingleton { LiquidPage(di) }
     }
 
     private val broadcaster: InputBroadcaster by instance()
@@ -138,8 +138,8 @@ class InputView(
     private val preedit: PreeditDelegate by instance()
     private val windowManager: BoardWindowManager by instance()
     private val inputBar: InputBarDelegate by instance()
-    private val keyboardWindow: KeyboardWindow by instance()
-    private val liquidWindow: LiquidWindow by instance()
+    private val keyboardWindow: KeyboardPage by instance()
+    private val liquidWindow: LiquidPage by instance()
 
     private val candidatesMode by AppPrefs.defaultInstance().candidates.mode
 
@@ -233,8 +233,8 @@ class InputView(
 
         windowManager.cacheResidentWindow(keyboardWindow, createView = true)
         windowManager.cacheResidentWindow(liquidWindow)
-        // show KeyboardWindow by default
-        windowManager.attachWindow(KeyboardWindow)
+        // show KeyboardPage by default
+        windowManager.attachWindow(KeyboardPage)
 
         keyboardView =
             constraintLayout {
@@ -472,7 +472,7 @@ class InputView(
         updateEnterKeyLabel(info)
         broadcaster.onStartInput(info)
         if (!restarting) {
-            windowManager.attachWindow(KeyboardWindow)
+            windowManager.attachWindow(KeyboardPage)
         }
         // A manual landscape dock only lasts while the card is visible.
         floatingKeyboard.onInputViewShown()
@@ -492,7 +492,7 @@ class InputView(
             is RimeMessage.SchemaMessage -> {
                 broadcaster.onRimeSchemaUpdated(it.data)
 
-                windowManager.attachWindow(KeyboardWindow)
+                windowManager.attachWindow(KeyboardPage)
             }
 
             is RimeMessage.OptionMessage -> {
@@ -500,7 +500,7 @@ class InputView(
 
                 if (it.data.option == "_liquid_keyboard") {
                     ContextCompat.getMainExecutor(service).execute {
-                        windowManager.attachWindow(LiquidWindow)
+                        windowManager.attachWindow(LiquidPage)
                         liquidWindow.setDataByIndex(0)
                     }
                 }

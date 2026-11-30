@@ -34,13 +34,13 @@ import com.osfans.trime.ime.bar.ui.CandidateUi
 import com.osfans.trime.ime.bar.ui.TabUi
 import com.osfans.trime.ime.broadcast.InputBroadcastReceiver
 import com.osfans.trime.ime.candidates.compact.CompactCandidateDelegate
-import com.osfans.trime.ime.candidates.unrolled.window.FlexboxUnrolledCandidateWindow
+import com.osfans.trime.ime.candidates.unrolled.page.FlexboxUnrolledCandidatePage
 import com.osfans.trime.ime.core.TrimeInputMethodService
 import com.osfans.trime.ime.keyboard.CommonKeyboardActionListener
 import com.osfans.trime.ime.keyboard.KeyBehavior
-import com.osfans.trime.ime.keyboard.KeyboardWindow
-import com.osfans.trime.ime.switches.SwitchOptionWindow
-import com.osfans.trime.ime.window.BoardWindow
+import com.osfans.trime.ime.keyboard.KeyboardPage
+import com.osfans.trime.ime.page.InputPage
+import com.osfans.trime.ime.switches.SwitchOptionPage
 import com.osfans.trime.ime.window.BoardWindowManager
 import com.osfans.trime.ui.main.ClipEditActivity
 import com.osfans.trime.util.AppUtils
@@ -146,7 +146,7 @@ class InputBarDelegate(override val di: DI) :
             if (action.isNotEmpty()) {
                 commonKeyboardActionListener.listener.onAction(theme.resolveAction(action))
             } else {
-                windowManager.attachWindow(SwitchOptionWindow(di))
+                windowManager.attachWindow(SwitchOptionPage(di))
             }
         }.apply {
             hideKeyboardButton.apply {
@@ -223,14 +223,14 @@ class InputBarDelegate(override val di: DI) :
 
     private fun setUnrollButtonToAttach() {
         candidateUi.unrollButton.setOnClickListener {
-            windowManager.attachWindow(FlexboxUnrolledCandidateWindow(di))
+            windowManager.attachWindow(FlexboxUnrolledCandidatePage(di))
         }
         candidateUi.unrollButton.setIcon(R.drawable.ic_baseline_expand_more_24)
     }
 
     private fun setUnrollButtonToDetach() {
         candidateUi.unrollButton.setOnClickListener {
-            windowManager.attachWindow(KeyboardWindow)
+            windowManager.attachWindow(KeyboardPage)
         }
         candidateUi.unrollButton.setIcon(R.drawable.ic_baseline_expand_less_24)
     }
@@ -307,18 +307,18 @@ class InputBarDelegate(override val di: DI) :
         evalAlwaysUiState()
     }
 
-    override fun onWindowAttached(window: BoardWindow) {
-        if (window is BoardWindow.BarBoardWindow) {
+    override fun onWindowAttached(window: InputPage) {
+        if (window is InputPage.Bar) {
             tabUi.setTitle(window.title)
             window.onCreateBarView()?.let { tabUi.addExternal(it, window.showTitle) }
             tabUi.setBackButtonOnClickListener {
-                windowManager.attachWindow(KeyboardWindow)
+                windowManager.attachWindow(KeyboardPage)
             }
-            barStateMachine.push(QuickBarStateMachine.TransitionEvent.BarBoardWindowAttached)
+            barStateMachine.push(QuickBarStateMachine.TransitionEvent.BarAttached)
         }
     }
 
-    override fun onWindowDetached(window: BoardWindow) {
+    override fun onWindowDetached(window: InputPage) {
         barStateMachine.push(QuickBarStateMachine.TransitionEvent.WindowDetached)
     }
 
