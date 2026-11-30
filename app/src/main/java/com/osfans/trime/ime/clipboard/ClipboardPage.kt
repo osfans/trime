@@ -21,9 +21,9 @@ import com.osfans.trime.data.theme.Theme
 import com.osfans.trime.data.theme.ThemeScope
 import com.osfans.trime.ime.core.InputTabLayout
 import com.osfans.trime.ime.core.TrimeInputMethodService
-import com.osfans.trime.ime.keyboard.KeyboardWindow
-import com.osfans.trime.ime.segments.SegmentsWindow
-import com.osfans.trime.ime.window.BoardWindow
+import com.osfans.trime.ime.keyboard.KeyboardPage
+import com.osfans.trime.ime.page.InputPage
+import com.osfans.trime.ime.segments.SegmentsPage
 import com.osfans.trime.ime.window.BoardWindowManager
 import com.osfans.trime.ui.main.ClipEditActivity
 import com.osfans.trime.util.AppUtils
@@ -34,7 +34,7 @@ import org.kodein.di.DI
 import org.kodein.di.instance
 import splitties.views.recyclerview.verticalLayoutManager
 
-class ClipboardWindow(di: DI, private val initialTab: Int = 0) : BoardWindow.BarBoardWindow(di) {
+class ClipboardPage(di: DI, private val initialTab: Int = 0) : InputPage.Bar(di) {
 
     private val service: TrimeInputMethodService by instance()
     private val windowManager: BoardWindowManager by instance()
@@ -63,7 +63,7 @@ class ClipboardWindow(di: DI, private val initialTab: Int = 0) : BoardWindow.Bar
             override fun onPaste(item: ClipboardItem) {
                 service.commitText(item.text)
                 if (clipboardReturnAfterPaste) {
-                    windowManager.attachWindow(KeyboardWindow)
+                    windowManager.attachWindow(KeyboardPage)
                 }
             }
 
@@ -84,7 +84,7 @@ class ClipboardWindow(di: DI, private val initialTab: Int = 0) : BoardWindow.Bar
             }
 
             override fun onSegment(item: ClipboardItem) {
-                windowManager.attachWindow(SegmentsWindow(di, item.text, item.mask))
+                windowManager.attachWindow(SegmentsPage(di, item.text, item.mask))
             }
 
             override fun onFavorite(item: ClipboardItem) {
@@ -104,7 +104,7 @@ class ClipboardWindow(di: DI, private val initialTab: Int = 0) : BoardWindow.Bar
             override fun onPaste(item: ClipboardItem) {
                 service.commitText(item.text)
                 if (clipboardReturnAfterPaste) {
-                    windowManager.attachWindow(KeyboardWindow)
+                    windowManager.attachWindow(KeyboardPage)
                 }
             }
 
@@ -117,7 +117,7 @@ class ClipboardWindow(di: DI, private val initialTab: Int = 0) : BoardWindow.Bar
             }
 
             override fun onSegment(item: ClipboardItem) {
-                windowManager.attachWindow(SegmentsWindow(di, item.text, item.mask))
+                windowManager.attachWindow(SegmentsPage(di, item.text, item.mask))
             }
 
             override fun onDelete(id: Int) {

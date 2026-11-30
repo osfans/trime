@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package com.osfans.trime.ime.window
+package com.osfans.trime.ime.page
 
 import android.view.ContextThemeWrapper
 import android.view.Gravity
@@ -14,21 +14,21 @@ import org.kodein.di.DI
 import org.kodein.di.DIAware
 import org.kodein.di.instance
 
-sealed class BoardWindow(override val di: DI) : DIAware {
+sealed class InputPage(override val di: DI) : DIAware {
 
     protected val context: ContextThemeWrapper by instance()
 
     /**
      * Animation when the window is added to the layout
      */
-    open fun enterAnimation(lastWindow: BoardWindow): Transition? = Slide().apply {
+    open fun enterAnimation(lastWindow: InputPage): Transition? = Slide().apply {
         slideEdge = Gravity.TOP
     }
 
     /**
      * Animation when the window is removed from the layout
      */
-    open fun exitAnimation(nextWindow: BoardWindow): Transition? = Fade()
+    open fun exitAnimation(nextWindow: InputPage): Transition? = Fade()
 
     /**
      * After the window was set up in InputComponent
@@ -51,11 +51,11 @@ sealed class BoardWindow(override val di: DI) : DIAware {
      */
     open fun refreshColors() {}
 
-    abstract class NoBarBoardWindow(di: DI) : BoardWindow(di) {
+    abstract class NoBar(di: DI) : InputPage(di) {
         override fun toString(): String = javaClass.name
     }
 
-    abstract class BarBoardWindow(di: DI) : BoardWindow(di) {
+    abstract class Bar(di: DI) : InputPage(di) {
         open val showTitle: Boolean = true
 
         open val title: String = ""

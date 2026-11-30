@@ -35,8 +35,8 @@ import com.osfans.trime.data.theme.ThemeScope
 import com.osfans.trime.ime.broadcast.InputBroadcastReceiver
 import com.osfans.trime.ime.composition.PreeditDelegate
 import com.osfans.trime.ime.core.TrimeInputMethodService
+import com.osfans.trime.ime.page.InputPage
 import com.osfans.trime.ime.popup.PopupDelegate
-import com.osfans.trime.ime.window.BoardWindow
 import com.osfans.trime.ime.window.BoardWindowManager
 import org.kodein.di.DI
 import org.kodein.di.DIAware
@@ -62,7 +62,7 @@ class FloatingKeyboardDelegate(override val di: DI) :
     private val scope: ThemeScope by instance()
     private val preedit: PreeditDelegate by instance()
     private val popup: PopupDelegate by instance()
-    private val keyboardWindow: KeyboardWindow by instance()
+    private val keyboardWindow: KeyboardPage by instance()
     private val windowManager: BoardWindowManager by instance()
 
     private val prefs = AppPrefs.defaultInstance()
@@ -1258,12 +1258,12 @@ class FloatingKeyboardDelegate(override val di: DI) :
         onKeyboardSizeChanged = null
     }
 
-    override fun onWindowAttached(window: BoardWindow) {
+    override fun onWindowAttached(window: InputPage) {
         if (host == null || keyboardView == null) return
         // Another window has to be visible, so a collapsed card is expanded
         // again. The keyboard window itself does not need it, because the card
         // may be collapsed on purpose.
-        if (window is KeyboardWindow) return
+        if (window is KeyboardPage) return
         expandFloatingKeyboard()
     }
 

@@ -17,15 +17,15 @@ import com.osfans.trime.data.theme.ThemeScope
 import com.osfans.trime.data.theme.model.LiquidKeyboard
 import com.osfans.trime.ime.core.TrimeInputMethodService
 import com.osfans.trime.ime.keyboard.CommonKeyboardActionListener
-import com.osfans.trime.ime.keyboard.KeyboardWindow
-import com.osfans.trime.ime.window.BoardWindow
+import com.osfans.trime.ime.keyboard.KeyboardPage
+import com.osfans.trime.ime.page.InputPage
 import com.osfans.trime.ime.window.BoardWindowManager
 import com.osfans.trime.ime.window.ResidentWindow
 import org.kodein.di.DI
 import org.kodein.di.instance
 
-class LiquidWindow(di: DI) :
-    BoardWindow.BarBoardWindow(di),
+class LiquidPage(di: DI) :
+    InputPage.Bar(di),
     ResidentWindow {
     override val showTitle = false
 
@@ -72,7 +72,7 @@ class LiquidWindow(di: DI) :
     companion object : ResidentWindow.Key
 
     override val key: ResidentWindow.Key
-        get() = LiquidWindow
+        get() = LiquidPage
 
     override fun onCreateView(): View = LiquidLayout(context, scope, commonKeyboardActionListener).apply {
         liquidLayout = this
@@ -84,7 +84,7 @@ class LiquidWindow(di: DI) :
         }
         recyclerView.apply {
             layoutManager = mainLayoutManager
-            this.adapter = this@LiquidWindow.adapter
+            this.adapter = this@LiquidPage.adapter
         }
     }
 
@@ -128,7 +128,7 @@ class LiquidWindow(di: DI) :
             it.simulateKeySequence(symbol)
             if (isAsciiPunch) it.setRuntimeOption("ascii_punct", true)
             ContextCompat.getMainExecutor(service).execute {
-                windowManager.attachWindow(KeyboardWindow)
+                windowManager.attachWindow(KeyboardPage)
             }
         }
     }

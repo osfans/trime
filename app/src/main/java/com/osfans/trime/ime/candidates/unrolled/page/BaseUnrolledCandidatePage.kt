@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-package com.osfans.trime.ime.candidates.unrolled.window
+package com.osfans.trime.ime.candidates.unrolled.page
 
 import android.graphics.drawable.ShapeDrawable
 import android.graphics.drawable.shapes.RectShape
@@ -28,8 +28,8 @@ import com.osfans.trime.ime.candidates.unrolled.PagingCandidateViewAdapter
 import com.osfans.trime.ime.candidates.unrolled.UnrolledCandidateLayout
 import com.osfans.trime.ime.core.InputView
 import com.osfans.trime.ime.core.TrimeInputMethodService
-import com.osfans.trime.ime.keyboard.KeyboardWindow
-import com.osfans.trime.ime.window.BoardWindow
+import com.osfans.trime.ime.keyboard.KeyboardPage
+import com.osfans.trime.ime.page.InputPage
 import com.osfans.trime.ime.window.BoardWindowManager
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
@@ -39,8 +39,8 @@ import org.kodein.di.instance
 import splitties.dimensions.dp
 import kotlin.math.max
 
-abstract class BaseUnrolledCandidateWindow(di: DI) :
-    BoardWindow.NoBarBoardWindow(di),
+abstract class BaseUnrolledCandidatePage(di: DI) :
+    InputPage.NoBar(di),
     InputBroadcastReceiver {
     protected val service: TrimeInputMethodService by instance()
     protected val rime: RimeConnection by instance()
@@ -118,7 +118,7 @@ abstract class BaseUnrolledCandidateWindow(di: DI) :
             lifecycleCoroutineScope.launch {
                 compactCandidate.unrolledCandidateOffset.collect {
                     if (it <= 0) {
-                        windowManager.attachWindow(KeyboardWindow)
+                        windowManager.attachWindow(KeyboardPage)
                     } else {
                         candidateLayout.resetPosition()
                         adapter.refreshWith(

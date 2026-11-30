@@ -22,11 +22,11 @@ import com.osfans.trime.data.theme.ColorManager
 import com.osfans.trime.data.theme.Theme
 import com.osfans.trime.data.theme.ThemeManager
 import com.osfans.trime.data.theme.model.LiquidKeyboard
-import com.osfans.trime.ime.clipboard.ClipboardWindow
+import com.osfans.trime.ime.clipboard.ClipboardPage
 import com.osfans.trime.ime.core.TrimeInputMethodService
 import com.osfans.trime.ime.dialog.EnabledSchemaPickerDialog
-import com.osfans.trime.ime.switches.SwitchOptionWindow
-import com.osfans.trime.ime.symbol.LiquidWindow
+import com.osfans.trime.ime.switches.SwitchOptionPage
+import com.osfans.trime.ime.symbol.LiquidPage
 import com.osfans.trime.ime.window.BoardWindowManager
 import com.osfans.trime.ui.main.settings.ColorPickerDialog
 import com.osfans.trime.ui.main.settings.SoundEffectPickerDialog
@@ -53,8 +53,8 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
     private val theme: Theme by instance()
     private val rime: RimeConnection by instance()
     private val windowManager: BoardWindowManager by instance()
-    private val keyboardWindow: KeyboardWindow by instance()
-    private val liquidWindow: LiquidWindow by instance()
+    private val keyboardWindow: KeyboardPage by instance()
+    private val liquidWindow: LiquidPage by instance()
 
     private val prefs = AppPrefs.defaultInstance()
 
@@ -119,7 +119,7 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
             }
 
             override fun onAction(action: KeyAction) {
-                val text = action.getText(KeyboardWindow.currentKeyboard)
+                val text = action.getText(KeyboardPage.currentKeyboard)
                 val shouldHandle = when {
                     action.commit.isNotEmpty() -> {
                         service.commitText(action.commit)
@@ -180,8 +180,8 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
 
                 when (action.command) {
                     "liquid_keyboard" -> handleLiquidKeyboard(arg)
-                    "menu_keyboard" -> windowManager.attachWindow(SwitchOptionWindow(di))
-                    "clipboard_window" -> handleClipboardWindow(arg)
+                    "menu_keyboard" -> windowManager.attachWindow(SwitchOptionPage(di))
+                    "clipboard_window" -> handleClipboardPage(arg)
                     "set_color_scheme" -> handleColorScheme(arg)
                     "set_theme" -> handleTheme(arg)
                     "broadcast" -> service.sendBroadcast(Intent(arg))
@@ -201,7 +201,7 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
             private fun handleLiquidKeyboard(arg: String) {
                 // for compatibility
                 if (arg == "剪贴" || arg == "clipboard") {
-                    windowManager.attachWindow(ClipboardWindow(di))
+                    windowManager.attachWindow(ClipboardPage(di))
                     return
                 }
                 val liquidTagList = theme.liquidKeyboard.getTagList()
@@ -212,16 +212,16 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
                 }
 
                 if (index >= 0) {
-                    windowManager.attachWindow(LiquidWindow)
+                    windowManager.attachWindow(LiquidPage)
                     liquidWindow.setDataByIndex(index)
                 } else {
-                    windowManager.attachWindow(KeyboardWindow)
+                    windowManager.attachWindow(KeyboardPage)
                 }
             }
 
-            private fun handleClipboardWindow(arg: String) {
+            private fun handleClipboardPage(arg: String) {
                 val tabIndex = arg.toIntOrNull()?.coerceIn(0, 1) ?: 0
-                windowManager.attachWindow(ClipboardWindow(di, tabIndex))
+                windowManager.attachWindow(ClipboardPage(di, tabIndex))
             }
 
             private fun handleColorScheme(arg: String) {
@@ -348,16 +348,16 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
                     else -> false
                 }
 
-                if (action.modifier == 0 && KeyboardWindow.currentKeyboard.isOnlyShiftOn && shouldHookShiftKey) {
+                if (action.modifier == 0 && KeyboardPage.currentKeyboard.isOnlyShiftOn && shouldHookShiftKey) {
                     onKey(action.code, 0)
                     return
                 }
 
                 val modifier = when {
-                    action.modifier == 0 -> KeyboardWindow.currentKeyboard.modifier
+                    action.modifier == 0 -> KeyboardPage.currentKeyboard.modifier
 
                     (action.modifier and KeyEvent.META_CTRL_ON) != 0 && isNavigationKey(action.code) ->
-                        action.modifier or KeyboardWindow.currentKeyboard.modifier
+                        action.modifier or KeyboardPage.currentKeyboard.modifier
 
                     else -> action.modifier
                 }

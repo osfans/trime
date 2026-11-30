@@ -21,8 +21,8 @@ import com.osfans.trime.data.clip.markSensitive
 import com.osfans.trime.data.theme.Theme
 import com.osfans.trime.data.theme.ThemeScope
 import com.osfans.trime.ime.core.TrimeInputMethodService
-import com.osfans.trime.ime.keyboard.KeyboardWindow
-import com.osfans.trime.ime.window.BoardWindow
+import com.osfans.trime.ime.keyboard.KeyboardPage
+import com.osfans.trime.ime.page.InputPage
 import com.osfans.trime.ime.window.BoardWindowManager
 import com.osfans.trime.util.NativeTokenizer
 import com.osfans.trime.util.toast
@@ -37,11 +37,11 @@ import splitties.dimensions.dp
 import splitties.systemservices.clipboardManager
 import timber.log.Timber
 
-class SegmentsWindow(
+class SegmentsPage(
     di: DI,
     private val source: String,
     private val sensitive: Boolean = false,
-) : BoardWindow.BarBoardWindow(di) {
+) : InputPage.Bar(di) {
     private val service: TrimeInputMethodService by instance()
     private val scope: ThemeScope by instance()
     private val theme: Theme get() = scope.theme
@@ -69,7 +69,7 @@ class SegmentsWindow(
                     flexWrap = FlexWrap.WRAP
                     alignItems = AlignItems.FLEX_START
                 }
-                adapter = this@SegmentsWindow.adapter
+                adapter = this@SegmentsPage.adapter
             }
             selectButton.setOnClickListener {
                 if (adapter.isAllSelected) {
@@ -124,7 +124,7 @@ class SegmentsWindow(
                     // Keep the flag, or the copy would be recorded as a new plaintext row.
                     if (sensitive) clip.markSensitive()
                     clipboardManager.setPrimaryClip(clip)
-                    windowManager.attachWindow(KeyboardWindow)
+                    windowManager.attachWindow(KeyboardPage)
                 }
             }
         }
@@ -207,7 +207,7 @@ class SegmentsWindow(
         ui.recyclerView.addOnItemTouchListener(touchListener)
         service.lifecycleScope.launch {
             val segments = withContext(Dispatchers.Default) { NativeTokenizer.tokenize(source) }
-            if (!windowManager.isAttached(this@SegmentsWindow)) return@launch
+            if (!windowManager.isAttached(this@SegmentsPage)) return@launch
             adapter.submitList(segments)
         }
     }
