@@ -34,14 +34,12 @@ import com.osfans.trime.ime.bar.ui.CandidateUi
 import com.osfans.trime.ime.bar.ui.TabUi
 import com.osfans.trime.ime.broadcast.InputBroadcastReceiver
 import com.osfans.trime.ime.candidates.compact.CompactCandidateDelegate
-import com.osfans.trime.ime.candidates.unrolled.page.FlexboxUnrolledCandidatePage
 import com.osfans.trime.ime.core.TrimeInputMethodService
 import com.osfans.trime.ime.keyboard.CommonKeyboardActionListener
 import com.osfans.trime.ime.keyboard.KeyBehavior
-import com.osfans.trime.ime.keyboard.KeyboardPage
+import com.osfans.trime.ime.page.InputNavigator
 import com.osfans.trime.ime.page.InputPage
-import com.osfans.trime.ime.switches.SwitchOptionPage
-import com.osfans.trime.ime.window.BoardWindowManager
+import com.osfans.trime.ime.page.InputRoute
 import com.osfans.trime.ui.main.ClipEditActivity
 import com.osfans.trime.util.AppUtils
 import kotlinx.coroutines.Job
@@ -68,7 +66,7 @@ class InputBarDelegate(override val di: DI) :
     private val service: TrimeInputMethodService by instance()
     private val scope: ThemeScope by instance()
     private val theme: Theme get() = scope.theme
-    private val windowManager: BoardWindowManager by instance()
+    private val navigator: InputNavigator by instance()
     private val commonKeyboardActionListener: CommonKeyboardActionListener by instance()
     private val candidate: CompactCandidateDelegate by instance()
     private val rime: RimeConnection by instance()
@@ -76,8 +74,6 @@ class InputBarDelegate(override val di: DI) :
     val themedHeight = theme.style.run { candidateViewHeight + commentHeight }
 
     private val prefs = AppPrefs.defaultInstance()
-
-    private val hideQuickBar by prefs.keyboard.hideInputBar
 
     private val clipboardSuggestion by prefs.clipboard.clipboardSuggestion
 
@@ -142,11 +138,11 @@ class InputBarDelegate(override val di: DI) :
         AlwaysUi(context, scope) { action ->
             // A touch that started on the toolbar can finish after candidates replace it.
             // ViewAnimator keeps that touch target even when its child becomes GONE.
-            if (barStateMachine.currentState != QuickBarStateMachine.State.Always) return@AlwaysUi
+            if (barStateMachine.currentState != InputBarStateMachine.State.Always) return@AlwaysUi
             if (action.isNotEmpty()) {
                 commonKeyboardActionListener.listener.onAction(theme.resolveAction(action))
             } else {
-                windowManager.attachWindow(SwitchOptionPage(di))
+                navigator.open(InputRoute.Switches)
             }
         }.apply {
             hideKeyboardButton.apply {
@@ -198,55 +194,32 @@ class InputBarDelegate(override val di: DI) :
     }
 
     private val barStateMachine =
-        QuickBarStateMachine.new {
+        InputBarStateMachine.new {
             switchUiByState(it)
         }
 
-    val unrollButtonStateMachine =
-        UnrollButtonStateMachine.new {
-            when (it) {
-                UnrollButtonStateMachine.State.ClickToAttachWindow -> {
-                    setUnrollButtonToAttach()
-                    setUnrollButtonEnabled(true)
-                }
-
-                UnrollButtonStateMachine.State.ClickToDetachWindow -> {
-                    setUnrollButtonToDetach()
-                    setUnrollButtonEnabled(true)
-                }
-
-                UnrollButtonStateMachine.State.Hidden -> {
-                    setUnrollButtonEnabled(false)
-                }
-            }
-        }
-
-    private fun setUnrollButtonToAttach() {
+    private fun initUnrollButton() {
         candidateUi.unrollButton.setOnClickListener {
-            windowManager.attachWindow(FlexboxUnrolledCandidatePage(di))
+            navigator.open(InputRoute.Candidates(candidate.highlightedIndex))
         }
         candidateUi.unrollButton.setIcon(R.drawable.ic_baseline_expand_more_24)
     }
 
-    private fun setUnrollButtonToDetach() {
-        candidateUi.unrollButton.setOnClickListener {
-            windowManager.attachWindow(KeyboardPage)
+    init {
+        initUnrollButton()
+        candidate.onCanExpandChanged = { enabled ->
+            candidateUi.unrollButton.visibility = if (enabled) View.VISIBLE else View.INVISIBLE
         }
-        candidateUi.unrollButton.setIcon(R.drawable.ic_baseline_expand_less_24)
-    }
-
-    private fun setUnrollButtonEnabled(enabled: Boolean) {
-        candidateUi.unrollButton.visibility = if (enabled) View.VISIBLE else View.INVISIBLE
     }
 
     override fun onCandidateListUpdate(data: Candidates.Bulk) {
         barStateMachine.push(
-            QuickBarStateMachine.TransitionEvent.CandidatesUpdated,
-            QuickBarStateMachine.BooleanKey.CandidateEmpty to data.candidates.isEmpty(),
+            InputBarStateMachine.TransitionEvent.CandidatesUpdated,
+            InputBarStateMachine.BooleanKey.CandidateEmpty to data.candidates.isEmpty(),
         )
     }
 
-    private fun switchUiByState(state: QuickBarStateMachine.State) {
+    private fun switchUiByState(state: InputBarStateMachine.State) {
         val index = state.ordinal
         if (view.displayedChild == index) return
         val new = view.getChildAt(index)
@@ -260,12 +233,6 @@ class InputBarDelegate(override val di: DI) :
 
     val view by lazy {
         ViewAnimator(context).apply {
-            visibility =
-                if (hideQuickBar) {
-                    View.GONE
-                } else {
-                    View.VISIBLE
-                }
             background =
                 scope.decorDrawable(
                     "candidate_background",
@@ -307,19 +274,25 @@ class InputBarDelegate(override val di: DI) :
         evalAlwaysUiState()
     }
 
-    override fun onWindowAttached(window: InputPage) {
-        if (window is InputPage.Bar) {
-            tabUi.setTitle(window.title)
-            window.onCreateBarView()?.let { tabUi.addExternal(it, window.showTitle) }
-            tabUi.setBackButtonOnClickListener {
-                windowManager.attachWindow(KeyboardPage)
-            }
-            barStateMachine.push(QuickBarStateMachine.TransitionEvent.BarAttached)
+    /**
+     * Binds the bar to the page on screen. The host calls this after a page was
+     * shown, so the bar no longer depends on broadcast event ordering.
+     */
+    fun bindPage(page: InputPage?) {
+        // Whether the bar is shown at all is the host's decision; here only its
+        // contents are bound, so both happen in the same layout pass.
+        val spec = page?.takeIf { it.showsBar }?.barSpec()
+        if (spec == null) {
+            barStateMachine.push(InputBarStateMachine.TransitionEvent.PageHidden)
+            return
         }
-    }
-
-    override fun onWindowDetached(window: InputPage) {
-        barStateMachine.push(QuickBarStateMachine.TransitionEvent.WindowDetached)
+        // Another page with a bar may have left its extra view behind; the
+        // state machine only clears it when the bar leaves the tab state.
+        tabUi.removeExternal()
+        tabUi.setTitle(spec.title)
+        tabUi.setBackButtonOnClickListener { navigator.back() }
+        spec.external?.let { tabUi.addExternal(it, spec.showTitle) }
+        barStateMachine.push(InputBarStateMachine.TransitionEvent.PageWithBarShown)
     }
 
     private val suggestionSize by lazy {

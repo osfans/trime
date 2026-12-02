@@ -32,12 +32,11 @@ import androidx.core.view.updateLayoutParams
 import com.osfans.trime.R
 import com.osfans.trime.data.prefs.AppPrefs
 import com.osfans.trime.data.theme.ThemeScope
-import com.osfans.trime.ime.broadcast.InputBroadcastReceiver
 import com.osfans.trime.ime.composition.PreeditDelegate
 import com.osfans.trime.ime.core.TrimeInputMethodService
+import com.osfans.trime.ime.page.InputHost
 import com.osfans.trime.ime.page.InputPage
 import com.osfans.trime.ime.popup.PopupDelegate
-import com.osfans.trime.ime.window.BoardWindowManager
 import org.kodein.di.DI
 import org.kodein.di.DIAware
 import org.kodein.di.instance
@@ -54,16 +53,14 @@ import kotlin.math.roundToInt
  * owns the floating-only views, geometry, gestures and persisted state.
  */
 @SuppressLint("ClickableViewAccessibility")
-class FloatingKeyboardDelegate(override val di: DI) :
-    DIAware,
-    InputBroadcastReceiver {
+class FloatingKeyboardDelegate(override val di: DI) : DIAware {
     private val service: TrimeInputMethodService by instance()
     private val context: ContextThemeWrapper by instance()
     private val scope: ThemeScope by instance()
     private val preedit: PreeditDelegate by instance()
     private val popup: PopupDelegate by instance()
-    private val keyboardWindow: KeyboardPage by instance()
-    private val windowManager: BoardWindowManager by instance()
+    private val keyboardPage: KeyboardPage by instance()
+    private val pageHost: InputHost by instance()
 
     private val prefs = AppPrefs.defaultInstance()
     private val hideInputBar by prefs.keyboard.hideInputBar
@@ -237,7 +234,7 @@ class FloatingKeyboardDelegate(override val di: DI) :
     val resizeHandleSize: Int get() = scaledDp(FLOATING_HANDLE_BUTTON_SIZE_DP)
 
     private val currentFloatingScale: Int
-        get() = if (floatingActive) keyboardWindow.floatingScalePercent else 100
+        get() = if (floatingActive) keyboardPage.floatingScalePercent else 100
 
     private val floatingKeyboardBoundsLocation = IntArray(2)
     private val floatingPopupBounds = Rect()
@@ -291,9 +288,9 @@ class FloatingKeyboardDelegate(override val di: DI) :
         floatingActive =
             prefs.floatingKeyboard.portraitFloat.getValue() || configurationIsLandscape()
         floatingCollapsed = prefs.floatingKeyboard.collapsed.getValue()
-        keyboardWindow.isFloating = floatingActive
+        keyboardPage.isFloating = floatingActive
         if (floatingActive) {
-            keyboardWindow.floatingScalePercent = floatingScalePreference()
+            keyboardPage.floatingScalePercent = floatingScalePreference()
         }
     }
 
@@ -531,7 +528,7 @@ class FloatingKeyboardDelegate(override val di: DI) :
     private fun floatingMaxScalePercent(): Int {
         val widthPercent = floatingWidthMaxScalePercent()
         if (floatingCollapsed) return widthPercent
-        val baseKeyHeight = keyboardWindow.baseKeyboardHeightPx
+        val baseKeyHeight = keyboardPage.baseKeyboardHeightPx
         val host = host
         if (baseKeyHeight <= 0 || baseFixedCardHeightPx <= 0 || host == null) {
             return widthPercent
@@ -578,9 +575,9 @@ class FloatingKeyboardDelegate(override val di: DI) :
             val reevaluate = keyboardRefreshReevaluatesKeyboard
             keyboardRefreshReevaluatesKeyboard = false
             if (reevaluate) {
-                keyboardWindow.refreshKeyboardsForFloatingMode()
+                keyboardPage.refreshKeyboardsForFloatingMode()
             } else {
-                keyboardWindow.refreshKeyboards()
+                keyboardPage.refreshKeyboards()
             }
         }
     }
@@ -655,7 +652,7 @@ class FloatingKeyboardDelegate(override val di: DI) :
     /** Shrinks a card that no longer fits after a layout change or rotation. */
     private fun clampFloatingScaleToScreen() {
         if (!floatingActive || floatingCollapsed || floatingDragging || resizeChanged) return
-        if (keyboardWindow.floatingScalePercent <= floatingMaxScalePercent()) return
+        if (keyboardPage.floatingScalePercent <= floatingMaxScalePercent()) return
         applyFloatingGeometry()
     }
 
@@ -684,8 +681,8 @@ class FloatingKeyboardDelegate(override val di: DI) :
                 width = targetWidth,
                 maxPercent = maxScale,
             )
-        if (keyboardWindow.floatingScalePercent != effectiveScale) {
-            keyboardWindow.floatingScalePercent = effectiveScale
+        if (keyboardPage.floatingScalePercent != effectiveScale) {
+            keyboardPage.floatingScalePercent = effectiveScale
             if (rebuildKeyboard) scheduleKeyboardRefresh()
         }
         notifyFloatingScaleChanged(effectiveScale)
@@ -723,7 +720,7 @@ class FloatingKeyboardDelegate(override val di: DI) :
     /** A collapsed card is a strip with the handle and the input bar only. */
     fun applyFloatingCollapsedState() {
         val collapsed = floatingActive && floatingCollapsed
-        windowManager.view.visibility = if (collapsed) View.GONE else View.VISIBLE
+        pageHost.setContentVisible(!collapsed)
         floatingResizeHandle.visibility =
             if (floatingActive && !collapsed) View.VISIBLE else View.GONE
         floatingCollapseButton.setImageResource(
@@ -969,7 +966,7 @@ class FloatingKeyboardDelegate(override val di: DI) :
                 resizeLastWidth = 0
                 resizeChanged = false
                 hideHeightLimitHint()
-                keyboardWindow.setLayoutRefreshSuspended(true)
+                keyboardPage.setLayoutRefreshSuspended(true)
                 host.parent?.requestDisallowInterceptTouchEvent(true)
                 return true
             }
@@ -993,8 +990,8 @@ class FloatingKeyboardDelegate(override val di: DI) :
                             width = width,
                             maxPercent = maxScale,
                         )
-                    if (keyboardWindow.floatingScalePercent != newScale) {
-                        keyboardWindow.floatingScalePercent = newScale
+                    if (keyboardPage.floatingScalePercent != newScale) {
+                        keyboardPage.floatingScalePercent = newScale
                         notifyFloatingScaleChanged(newScale)
                     }
                     keyboardView.updateLayoutParams { this.width = width }
@@ -1054,14 +1051,14 @@ class FloatingKeyboardDelegate(override val di: DI) :
     private fun finishFloatingResize() {
         val keyboardView = keyboardView ?: return
         if (!resizeChanged) {
-            keyboardWindow.setLayoutRefreshSuspended(false)
+            keyboardPage.setLayoutRefreshSuspended(false)
             return
         }
         resizeChanged = false
         keyboardView.doOnLayout {
             if (host == null) return@doOnLayout
-            keyboardWindow.setLayoutRefreshSuspended(false)
-            keyboardView.post { if (host != null) keyboardWindow.refreshKeyboards() }
+            keyboardPage.setLayoutRefreshSuspended(false)
+            keyboardView.post { if (host != null) keyboardPage.refreshKeyboards() }
         }
     }
 
@@ -1153,7 +1150,7 @@ class FloatingKeyboardDelegate(override val di: DI) :
             return
         }
         floatingActive = shouldFloat
-        keyboardWindow.isFloating = shouldFloat
+        keyboardPage.isFloating = shouldFloat
         if (!shouldFloat) {
             // The docked keyboard always shows its keys.
             setFloatingCollapsed(false)
@@ -1252,18 +1249,20 @@ class FloatingKeyboardDelegate(override val di: DI) :
         resizeChanged = false
         resizeLastWidth = 0
         hideHeightLimitHint()
-        keyboardWindow.setLayoutRefreshSuspended(false)
+        keyboardPage.setLayoutRefreshSuspended(false)
         host = null
         keyboardView = null
         onKeyboardSizeChanged = null
     }
 
-    override fun onWindowAttached(window: InputPage) {
+    /**
+     * Another page has to be visible, so a collapsed card is expanded again.
+     * The keyboard page itself does not need it, because the card may be
+     * collapsed on purpose.
+     */
+    fun onPageChanged(page: InputPage?) {
         if (host == null || keyboardView == null) return
-        // Another window has to be visible, so a collapsed card is expanded
-        // again. The keyboard window itself does not need it, because the card
-        // may be collapsed on purpose.
-        if (window is KeyboardPage) return
+        if (page == null || page is KeyboardPage) return
         expandFloatingKeyboard()
     }
 

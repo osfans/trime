@@ -11,7 +11,6 @@ import com.osfans.trime.core.CompositionProto
 import com.osfans.trime.core.RimeMessage
 import com.osfans.trime.core.SchemaItem
 import com.osfans.trime.core.StatusProto
-import com.osfans.trime.ime.page.InputPage
 
 interface InputBroadcastReceiver {
     fun onStartInput(info: EditorInfo) {}
@@ -29,10 +28,6 @@ interface InputBroadcastReceiver {
     fun onKeyAppearanceUpdate(composing: Boolean, menu: Boolean, paging: Boolean) {}
 
     fun onInputStatusUpdate(value: StatusProto) {}
-
-    fun onWindowAttached(window: InputPage) {}
-
-    fun onWindowDetached(window: InputPage) {}
 
     fun onEnterKeyLabelUpdate(label: String) {}
 }

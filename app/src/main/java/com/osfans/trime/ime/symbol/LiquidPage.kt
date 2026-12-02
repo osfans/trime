@@ -17,22 +17,19 @@ import com.osfans.trime.data.theme.ThemeScope
 import com.osfans.trime.data.theme.model.LiquidKeyboard
 import com.osfans.trime.ime.core.TrimeInputMethodService
 import com.osfans.trime.ime.keyboard.CommonKeyboardActionListener
-import com.osfans.trime.ime.keyboard.KeyboardPage
+import com.osfans.trime.ime.page.InputBarSpec
+import com.osfans.trime.ime.page.InputNavigator
 import com.osfans.trime.ime.page.InputPage
-import com.osfans.trime.ime.window.BoardWindowManager
-import com.osfans.trime.ime.window.ResidentWindow
+import com.osfans.trime.ime.page.InputRoute
+import com.osfans.trime.ime.page.PageRetention
 import org.kodein.di.DI
 import org.kodein.di.instance
 
-class LiquidPage(di: DI) :
-    InputPage.Bar(di),
-    ResidentWindow {
-    override val showTitle = false
-
+class LiquidPage(di: DI) : InputPage(di) {
     private val service: TrimeInputMethodService by instance()
     private val rime: RimeConnection by instance()
     private val scope: ThemeScope by instance()
-    private val windowManager: BoardWindowManager by instance()
+    private val navigator: InputNavigator by instance()
     private val commonKeyboardActionListener: CommonKeyboardActionListener by instance()
 
     private lateinit var liquidLayout: LiquidLayout
@@ -69,12 +66,13 @@ class LiquidPage(di: DI) :
         }
     }
 
-    companion object : ResidentWindow.Key
+    override val route: InputRoute
+        get() = InputRoute.Liquid
 
-    override val key: ResidentWindow.Key
-        get() = LiquidPage
+    override val retention: PageRetention
+        get() = PageRetention.Retained
 
-    override fun onCreateView(): View = LiquidLayout(context, scope, commonKeyboardActionListener).apply {
+    override fun contentView(): View = LiquidLayout(context, scope, commonKeyboardActionListener).apply {
         liquidLayout = this
         tabsUi.apply {
             setTags(scope.theme.liquidKeyboard.getTagList())
@@ -88,11 +86,10 @@ class LiquidPage(di: DI) :
         }
     }
 
-    override fun onCreateBarView() = liquidLayout.tabsUi.root
-
-    override fun onAttached() {}
-
-    override fun onDetached() {}
+    override fun barSpec(): InputBarSpec = InputBarSpec(
+        showTitle = false,
+        external = liquidLayout.tabsUi.root,
+    )
 
     override fun refreshColors() {
         if (::liquidLayout.isInitialized) liquidLayout.refreshColors()
@@ -128,7 +125,7 @@ class LiquidPage(di: DI) :
             it.simulateKeySequence(symbol)
             if (isAsciiPunch) it.setRuntimeOption("ascii_punct", true)
             ContextCompat.getMainExecutor(service).execute {
-                windowManager.attachWindow(KeyboardPage)
+                navigator.resetTo(InputRoute.Keyboard)
             }
         }
     }

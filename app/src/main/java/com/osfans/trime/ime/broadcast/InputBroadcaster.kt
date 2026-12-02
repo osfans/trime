@@ -11,7 +11,6 @@ import com.osfans.trime.core.CompositionProto
 import com.osfans.trime.core.RimeMessage
 import com.osfans.trime.core.SchemaItem
 import com.osfans.trime.core.StatusProto
-import com.osfans.trime.ime.page.InputPage
 import java.util.concurrent.ConcurrentLinkedQueue
 
 class InputBroadcaster : InputBroadcastReceiver {
@@ -68,14 +67,6 @@ class InputBroadcaster : InputBroadcastReceiver {
 
     override fun onInputStatusUpdate(value: StatusProto) {
         receivers.forEach { it.onInputStatusUpdate(value) }
-    }
-
-    override fun onWindowAttached(window: InputPage) {
-        receivers.forEach { it.onWindowAttached(window) }
-    }
-
-    override fun onWindowDetached(window: InputPage) {
-        receivers.forEach { it.onWindowDetached(window) }
     }
 
     override fun onEnterKeyLabelUpdate(label: String) {

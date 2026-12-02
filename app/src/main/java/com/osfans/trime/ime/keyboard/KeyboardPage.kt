@@ -23,8 +23,9 @@ import com.osfans.trime.ime.broadcast.InputBroadcastReceiver
 import com.osfans.trime.ime.core.TrimeInputMethodService
 import com.osfans.trime.ime.keyboard.KeyboardPrefs.isLandscapeMode
 import com.osfans.trime.ime.page.InputPage
+import com.osfans.trime.ime.page.InputRoute
+import com.osfans.trime.ime.page.PageRetention
 import com.osfans.trime.ime.popup.PopupDelegate
-import com.osfans.trime.ime.window.ResidentWindow
 import com.osfans.trime.util.isLandscape
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -41,8 +42,7 @@ import splitties.views.dsl.core.matchParent
 import timber.log.Timber
 
 class KeyboardPage(di: DI) :
-    InputPage.NoBar(di),
-    ResidentWindow,
+    InputPage(di),
     InputBroadcastReceiver {
     private val service: TrimeInputMethodService by instance()
     private val theme: Theme by instance()
@@ -97,14 +97,20 @@ class KeyboardPage(di: DI) :
     /** Scale of the floating card's key area, chosen by the user. */
     var floatingScalePercent: Int = 100
 
-    companion object : ResidentWindow.Key {
+    companion object {
         lateinit var currentKeyboard: Keyboard
 
         private const val MAX_CACHED_KEYBOARDS = 3
     }
 
-    override val key: ResidentWindow.Key
-        get() = KeyboardPage
+    override val route: InputRoute
+        get() = InputRoute.Keyboard
+
+    override val retention: PageRetention
+        get() = PageRetention.Retained
+
+    override val observesWhileHidden: Boolean
+        get() = true
 
     private val presetKeyboardIds = theme.presetKeyboards.keys.toList()
     private var currentKeyboardId = ""
@@ -162,7 +168,7 @@ class KeyboardPage(di: DI) :
             }
         }
 
-    override fun onCreateView(): View {
+    override fun contentView(): View {
         keyboardView = context.frameLayout(R.id.keyboard_view)
         keyboardView.addOnLayoutChangeListener(onKeyboardViewLayoutChangeListener)
         val baseId = resolveBaseKeyboard(".default")
@@ -549,10 +555,7 @@ class KeyboardPage(di: DI) :
         currentKeyboardView?.invalidateAllKeys()
     }
 
-    override fun onAttached() {
-    }
-
-    override fun onDetached() {
+    override fun onHidden() {
         currentKeyboardView?.onDetach()
     }
 }
