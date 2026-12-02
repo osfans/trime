@@ -264,4 +264,8 @@
     <string name="word_segment">分詞</string>
     <string name="star_success">收藏成功</string>
     <string name="ignore_system_gesture_insets">忽略系統手勢插邊</string>
+    <string name="candidates_collapse">收合展開的候選</string>
+    <string name="candidates_backspace">退格</string>
+    <string name="candidates_page_up">上一頁候選</string>
+    <string name="candidates_page_down">下一頁候選</string>
 </resources>
