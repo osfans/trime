@@ -48,14 +48,12 @@ import kotlin.math.max
  * The expanded candidate grid.
  *
  * It takes over the whole board area, including the candidate row, so the
- * inline row and the grid are never visible together. That removes the old
- * "start the grid where the bar stopped" offset: the grid simply starts at
- * [anchor], normally the highlighted candidate.
+ * inline row and the grid are never visible together. The grid shows the
+ * candidate window from its first entry: the inline row only lays out a prefix
+ * of it, so there is no later entry to start from.
  */
-abstract class BaseUnrolledCandidatePage(
-    di: DI,
-    protected val anchor: Int,
-) : InputPage(di),
+abstract class BaseUnrolledCandidatePage(di: DI) :
+    InputPage(di),
     InputBroadcastReceiver {
     protected val service: TrimeInputMethodService by instance()
     protected val rime: RimeConnection by instance()
@@ -71,7 +69,7 @@ abstract class BaseUnrolledCandidatePage(
     protected lateinit var candidateLayout: UnrolledCandidateLayout
 
     override val route: InputRoute
-        get() = InputRoute.Candidates(anchor)
+        get() = InputRoute.Candidates
 
     override val showsBar: Boolean
         get() = false
@@ -132,11 +130,7 @@ abstract class BaseUnrolledCandidatePage(
                 enablePlaceholders = false,
             ),
             pagingSourceFactory = {
-                CandidatesPagingSource(
-                    rime,
-                    total = compactCandidate.adapter.total,
-                    offset = startOffset,
-                )
+                CandidatesPagingSource(rime, total = compactCandidate.latestBulk?.total ?: -1)
             },
         )
     }
@@ -144,9 +138,6 @@ abstract class BaseUnrolledCandidatePage(
     private var candidatesSubmitJob: Job? = null
     private var flushJob: Job? = null
     private var pageScope: LifecycleCoroutineScope? = null
-
-    /** Where this page starts; back to the beginning once the candidates move on. */
-    private var startOffset = anchor
 
     /** The newest update, kept while repeated ones are coalesced. */
     private var pendingCandidates: Candidates.Bulk? = null
@@ -156,12 +147,8 @@ abstract class BaseUnrolledCandidatePage(
         // view tree owner is missing, so a missing owner cannot blank the board.
         val lifecycleScope = candidateLayout.findViewTreeLifecycleOwner()?.lifecycleScope ?: service.lifecycleScope
         pageScope = lifecycleScope
-        startOffset = anchor
-        adapter.prepare(
-            offset = anchor,
-            highlightedIndex = compactCandidate.adapter.highlightedIdx,
-        )
-        submit(lifecycleScope, seedFromAnchor())
+        adapter.prepare(compactCandidate.latestBulk?.highlighted ?: -1)
+        submit(lifecycleScope, seedFromBulk())
     }
 
     /**
@@ -195,8 +182,7 @@ abstract class BaseUnrolledCandidatePage(
         candidatesSubmitJob?.cancel()
         candidatesSubmitJob =
             scope.launch {
-                startOffset = 0
-                adapter.prepare(offset = 0, highlightedIndex = bulk.highlighted)
+                adapter.prepare(bulk.highlighted)
                 // The bulk list is free to read, so the new rows appear while
                 // the pager is still fetching the rest.
                 adapter.submitData(PagingData.from(bulk.candidates.toList()))
@@ -228,10 +214,8 @@ abstract class BaseUnrolledCandidatePage(
      * reading them is free, while asking Rime would block the main thread on
      * the Rime dispatcher during a deploy.
      */
-    private fun seedFromAnchor(): PagingData<CandidateProto>? {
-        val known = compactCandidate.adapter.items
-        if (anchor !in known.indices) return null
-        return PagingData.from(known.subList(anchor, known.size).toList())
+    private fun seedFromBulk(): PagingData<CandidateProto>? = compactCandidate.latestBulk?.candidates?.takeIf { it.isNotEmpty() }?.let {
+        PagingData.from(it.toList())
     }
 
     fun bindCandidateUiViewHolder(holder: CandidateViewHolder) {

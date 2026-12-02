@@ -75,13 +75,13 @@ class InputBackStackTest :
 
         Given("more pushes than the depth limit") {
             val stack = InputBackStack()
-            stack.push(InputRoute.Candidates(0), maxDepth = 2)
+            stack.push(InputRoute.Candidates, maxDepth = 2)
 
             When("a third page is pushed") {
                 val dropped = stack.push(InputRoute.Switches, maxDepth = 2)
 
                 Then("the oldest page above the root leaves, and the root stays") {
-                    dropped shouldContainExactly listOf(InputRoute.Candidates(0))
+                    dropped shouldContainExactly listOf(InputRoute.Candidates)
                     stack.current shouldBe InputRoute.Switches
                     stack.depth shouldBe 2
                     stack.pop() shouldBe InputRoute.Switches

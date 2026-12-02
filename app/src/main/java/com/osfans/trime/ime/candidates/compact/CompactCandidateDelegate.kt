@@ -72,8 +72,12 @@ class CompactCandidateDelegate(override val di: DI) :
      */
     var onCanExpandChanged: ((Boolean) -> Unit)? = null
 
-    val highlightedIndex: Int
-        get() = adapter.highlightedIdx
+    /**
+     * The last bulk the row was given. The expanded page seeds itself from it
+     * instead of reaching into the adapter that the row's RecyclerView holds.
+     */
+    var latestBulk: Candidates.Bulk? = null
+        private set
 
     /** Restyles the compact list after a scheme switch; visible rows re-bind. */
     fun refreshColors() {
@@ -159,6 +163,7 @@ class CompactCandidateDelegate(override val di: DI) :
     }
 
     override fun onCandidateListUpdate(data: Candidates.Bulk) {
+        latestBulk = data
         val (total, highlighted, candidates) = data
 
         val maxSpanCount = maxSpanCountPref.getValue()

@@ -31,19 +31,15 @@ open class PagingCandidateViewAdapter(
             }
     }
 
-    var offset: Int = 0
-        private set
-
     var highlightedIndex: Int = -1
         private set
 
     /**
-     * Sets the window without clearing the list. The expanded page seeds itself
-     * with the first page synchronously, so [refresh] would blank it for the
-     * frames until the pager delivers the same page again.
+     * Sets the highlight without clearing the list. The expanded page seeds
+     * itself with the first page synchronously, so [refresh] would blank it for
+     * the frames until the pager delivers the same page again.
      */
-    fun prepare(offset: Int, highlightedIndex: Int) {
-        this.offset = offset
+    fun prepare(highlightedIndex: Int) {
         this.highlightedIndex = highlightedIndex
     }
 
@@ -57,11 +53,9 @@ open class PagingCandidateViewAdapter(
         position: Int,
     ) {
         val item = getItem(position) ?: return
-        val idx = position + offset
-        val highlighted = idx == highlightedIndex
-        holder.ui.update(item, highlighted)
+        holder.ui.update(item, position == highlightedIndex)
         holder.text = item.text
         holder.comment = item.comment
-        holder.idx = idx
+        holder.idx = position
     }
 }

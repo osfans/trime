@@ -200,7 +200,7 @@ class InputBarDelegate(override val di: DI) :
 
     private fun initUnrollButton() {
         candidateUi.unrollButton.setOnClickListener {
-            navigator.open(InputRoute.Candidates(candidate.highlightedIndex))
+            navigator.open(InputRoute.Candidates)
         }
         candidateUi.unrollButton.setIcon(R.drawable.ic_baseline_expand_more_24)
     }
