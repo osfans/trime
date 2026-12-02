@@ -8,7 +8,6 @@ package com.osfans.trime.ime.clipboard
 import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Typeface
-import android.view.View
 import androidx.lifecycle.lifecycleScope
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
@@ -21,10 +20,10 @@ import com.osfans.trime.data.theme.Theme
 import com.osfans.trime.data.theme.ThemeScope
 import com.osfans.trime.ime.core.InputTabLayout
 import com.osfans.trime.ime.core.TrimeInputMethodService
-import com.osfans.trime.ime.keyboard.KeyboardPage
+import com.osfans.trime.ime.page.InputBarSpec
+import com.osfans.trime.ime.page.InputNavigator
 import com.osfans.trime.ime.page.InputPage
-import com.osfans.trime.ime.segments.SegmentsPage
-import com.osfans.trime.ime.window.BoardWindowManager
+import com.osfans.trime.ime.page.InputRoute
 import com.osfans.trime.ui.main.ClipEditActivity
 import com.osfans.trime.util.AppUtils
 import kotlinx.coroutines.Job
@@ -34,16 +33,19 @@ import org.kodein.di.DI
 import org.kodein.di.instance
 import splitties.views.recyclerview.verticalLayoutManager
 
-class ClipboardPage(di: DI, private val initialTab: Int = 0) : InputPage.Bar(di) {
+class ClipboardPage(di: DI, private val initialTab: Int = 0) : InputPage(di) {
+
+    override val route: InputRoute
+        get() = InputRoute.Clipboard(initialTab)
 
     private val service: TrimeInputMethodService by instance()
-    private val windowManager: BoardWindowManager by instance()
+    private val navigator: InputNavigator by instance()
     private val scope: ThemeScope by instance()
     private val theme: Theme get() = scope.theme
 
     private lateinit var clipboardLayout: ClipboardLayout
     private lateinit var clipboardPagesAdapter: ClipboardPagesAdapter
-    private var wasAttached = false
+    private var everShown = false
 
     private val prefs = AppPrefs.defaultInstance().clipboard
     private val clipboardReturnAfterPaste by prefs.clipboardReturnAfterPaste
@@ -63,7 +65,7 @@ class ClipboardPage(di: DI, private val initialTab: Int = 0) : InputPage.Bar(di)
             override fun onPaste(item: ClipboardItem) {
                 service.commitText(item.text)
                 if (clipboardReturnAfterPaste) {
-                    windowManager.attachWindow(KeyboardPage)
+                    navigator.resetTo(InputRoute.Keyboard)
                 }
             }
 
@@ -84,7 +86,7 @@ class ClipboardPage(di: DI, private val initialTab: Int = 0) : InputPage.Bar(di)
             }
 
             override fun onSegment(item: ClipboardItem) {
-                windowManager.attachWindow(SegmentsPage(di, item.text, item.mask))
+                navigator.open(InputRoute.Segments(item.text, item.mask))
             }
 
             override fun onFavorite(item: ClipboardItem) {
@@ -104,7 +106,7 @@ class ClipboardPage(di: DI, private val initialTab: Int = 0) : InputPage.Bar(di)
             override fun onPaste(item: ClipboardItem) {
                 service.commitText(item.text)
                 if (clipboardReturnAfterPaste) {
-                    windowManager.attachWindow(KeyboardPage)
+                    navigator.resetTo(InputRoute.Keyboard)
                 }
             }
 
@@ -117,7 +119,7 @@ class ClipboardPage(di: DI, private val initialTab: Int = 0) : InputPage.Bar(di)
             }
 
             override fun onSegment(item: ClipboardItem) {
-                windowManager.attachWindow(SegmentsPage(di, item.text, item.mask))
+                navigator.open(InputRoute.Segments(item.text, item.mask))
             }
 
             override fun onDelete(id: Int) {
@@ -146,7 +148,7 @@ class ClipboardPage(di: DI, private val initialTab: Int = 0) : InputPage.Bar(di)
         }
     }
 
-    override fun onCreateView() = ClipboardLayout(context, scope).apply {
+    override fun contentView() = ClipboardLayout(context, scope).apply {
         clipboardLayout = this
         clipboardPagesAdapter = object : ClipboardPagesAdapter() {
             override fun getItemCount(): Int = 2
@@ -218,9 +220,13 @@ class ClipboardPage(di: DI, private val initialTab: Int = 0) : InputPage.Bar(di)
         }
     }
 
-    override fun onAttached() {
-        wasAttached = true
-        clipboardLayout.viewPager.setCurrentItem(initialTab, false)
+    override fun onShown() {
+        // The initial tab applies once: coming back from another page keeps the
+        // tab the user switched to, since the page instance is still cached.
+        if (!everShown) {
+            everShown = true
+            clipboardLayout.viewPager.setCurrentItem(initialTab, false)
+        }
         clipboardEntitiesSubmitJob = service.lifecycleScope.launch {
             clipboardEntitiesPager.flow
                 .map { pagingData -> pagingData.map { it.toClipboardItem() } }
@@ -237,7 +243,7 @@ class ClipboardPage(di: DI, private val initialTab: Int = 0) : InputPage.Bar(di)
         }
     }
 
-    override fun onDetached() {
+    override fun onHidden() {
         clipboardEntitiesAdapter.dismissPopupMenu()
         favoriteEntitiesAdapter.dismissPopupMenu()
         clipboardEntitiesSubmitJob?.cancel()
@@ -245,7 +251,7 @@ class ClipboardPage(di: DI, private val initialTab: Int = 0) : InputPage.Bar(di)
     }
 
     override fun refreshColors() {
-        if (!wasAttached) return
+        if (!everShown) return
         clipboardLayout.titleUi.deleteAllButton.refreshColors()
         clipboardLayout.titleUi.tabLayout.reconfigureTabs { tabUi, position ->
             configureTab(tabUi, position)
@@ -254,5 +260,5 @@ class ClipboardPage(di: DI, private val initialTab: Int = 0) : InputPage.Bar(di)
         favoriteEntitiesAdapter.refreshColors()
     }
 
-    override fun onCreateBarView(): View = clipboardLayout.titleUi.root
+    override fun barSpec(): InputBarSpec = InputBarSpec(external = clipboardLayout.titleUi.root)
 }

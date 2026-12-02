@@ -22,12 +22,12 @@ import com.osfans.trime.data.theme.ColorManager
 import com.osfans.trime.data.theme.Theme
 import com.osfans.trime.data.theme.ThemeManager
 import com.osfans.trime.data.theme.model.LiquidKeyboard
-import com.osfans.trime.ime.clipboard.ClipboardPage
 import com.osfans.trime.ime.core.TrimeInputMethodService
 import com.osfans.trime.ime.dialog.EnabledSchemaPickerDialog
-import com.osfans.trime.ime.switches.SwitchOptionPage
+import com.osfans.trime.ime.keyboard.KeyboardPage
+import com.osfans.trime.ime.page.InputNavigator
+import com.osfans.trime.ime.page.InputRoute
 import com.osfans.trime.ime.symbol.LiquidPage
-import com.osfans.trime.ime.window.BoardWindowManager
 import com.osfans.trime.ui.main.settings.ColorPickerDialog
 import com.osfans.trime.ui.main.settings.SoundEffectPickerDialog
 import com.osfans.trime.ui.main.settings.ThemePickerDialog
@@ -52,9 +52,9 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
     private val service: TrimeInputMethodService by instance()
     private val theme: Theme by instance()
     private val rime: RimeConnection by instance()
-    private val windowManager: BoardWindowManager by instance()
-    private val keyboardWindow: KeyboardPage by instance()
-    private val liquidWindow: LiquidPage by instance()
+    private val navigator: InputNavigator by instance()
+    private val keyboardPage: KeyboardPage by instance()
+    private val liquidPage: LiquidPage by instance()
 
     private val prefs = AppPrefs.defaultInstance()
 
@@ -137,7 +137,7 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
                 if (shouldHandle) {
                     when (action.code) {
                         KeyEvent.KEYCODE_SWITCH_CHARSET -> handleSwitchCharset(action)
-                        KeyEvent.KEYCODE_EISU -> keyboardWindow.switchKeyboard(action.select)
+                        KeyEvent.KEYCODE_EISU -> keyboardPage.switchKeyboard(action.select)
                         KeyEvent.KEYCODE_LANGUAGE_SWITCH -> handleLanguageSwitch(action)
                         KeyEvent.KEYCODE_FUNCTION -> handleFunctionCommand(action)
                         KeyEvent.KEYCODE_SETTINGS -> handleSettings(action)
@@ -180,8 +180,8 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
 
                 when (action.command) {
                     "liquid_keyboard" -> handleLiquidKeyboard(arg)
-                    "menu_keyboard" -> windowManager.attachWindow(SwitchOptionPage(di))
-                    "clipboard_window" -> handleClipboardPage(arg)
+                    "menu_keyboard" -> navigator.open(InputRoute.Switches)
+                    "clipboard_window" -> handleClipboardWindow(arg)
                     "set_color_scheme" -> handleColorScheme(arg)
                     "set_theme" -> handleTheme(arg)
                     "broadcast" -> service.sendBroadcast(Intent(arg))
@@ -201,7 +201,7 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
             private fun handleLiquidKeyboard(arg: String) {
                 // for compatibility
                 if (arg == "剪贴" || arg == "clipboard") {
-                    windowManager.attachWindow(ClipboardPage(di))
+                    navigator.open(InputRoute.Clipboard())
                     return
                 }
                 val liquidTagList = theme.liquidKeyboard.getTagList()
@@ -212,16 +212,23 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
                 }
 
                 if (index >= 0) {
-                    windowManager.attachWindow(LiquidPage)
-                    liquidWindow.setDataByIndex(index)
+                    navigator.open(InputRoute.Liquid)
+                    liquidPage.setDataByIndex(index)
                 } else {
-                    windowManager.attachWindow(KeyboardPage)
+                    navigator.resetTo(InputRoute.Keyboard)
                 }
             }
 
-            private fun handleClipboardPage(arg: String) {
+            private fun handleClipboardWindow(arg: String) {
                 val tabIndex = arg.toIntOrNull()?.coerceIn(0, 1) ?: 0
-                windowManager.attachWindow(ClipboardPage(di, tabIndex))
+                val route = InputRoute.Clipboard(tabIndex)
+                // Asking for another tab of the page already on screen should
+                // switch the tab, not stack a second clipboard page.
+                if (navigator.currentRoute is InputRoute.Clipboard) {
+                    navigator.replace(route)
+                } else {
+                    navigator.open(route)
+                }
             }
 
             private fun handleColorScheme(arg: String) {

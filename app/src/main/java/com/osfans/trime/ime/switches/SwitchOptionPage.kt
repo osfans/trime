@@ -24,7 +24,9 @@ import com.osfans.trime.ime.bar.ui.ToolButton
 import com.osfans.trime.ime.broadcast.InputBroadcastReceiver
 import com.osfans.trime.ime.core.TrimeInputMethodService
 import com.osfans.trime.ime.dialog.EnabledSchemaPickerDialog
+import com.osfans.trime.ime.page.InputBarSpec
 import com.osfans.trime.ime.page.InputPage
+import com.osfans.trime.ime.page.InputRoute
 import com.osfans.trime.ui.main.settings.ThemePickerDialog
 import com.osfans.trime.util.AppUtils
 import kotlinx.coroutines.launch
@@ -39,12 +41,15 @@ import splitties.views.dsl.recyclerview.recyclerView
 import splitties.views.recyclerview.gridLayoutManager
 
 class SwitchOptionPage(di: DI) :
-    InputPage.Bar(di),
+    InputPage(di),
     InputBroadcastReceiver {
     private val service: TrimeInputMethodService by instance()
     private val rime: RimeConnection by instance()
     private val scope: ThemeScope by instance()
     private val theme: Theme get() = scope.theme
+
+    override val route: InputRoute
+        get() = InputRoute.Switches
 
     private val staticEntries by lazy {
         arrayOf(
@@ -193,7 +198,7 @@ class SwitchOptionPage(di: DI) :
 
     private var viewCreated = false
 
-    override fun onCreateView(): View {
+    override fun contentView(): View {
         viewCreated = true
         return view
     }
@@ -222,9 +227,9 @@ class SwitchOptionPage(di: DI) :
         }
     }
 
-    override fun onCreateBarView() = barExternalView
+    override fun barSpec(): InputBarSpec = InputBarSpec(external = barExternalView)
 
-    override fun onAttached() {
+    override fun onShown() {
         rime.launchOnReady { api ->
             val data = api.currentSchema().switches
             service.lifecycleScope.launch {
@@ -238,7 +243,7 @@ class SwitchOptionPage(di: DI) :
         }
     }
 
-    override fun onDetached() {
+    override fun onHidden() {
         popupMenu?.dismiss()
         popupMenu = null
     }

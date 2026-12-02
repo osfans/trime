@@ -5,15 +5,15 @@
 
 package com.osfans.trime.ime.bar
 
-import com.osfans.trime.ime.bar.QuickBarStateMachine.BooleanKey.CandidateEmpty
-import com.osfans.trime.ime.bar.QuickBarStateMachine.State.Always
-import com.osfans.trime.ime.bar.QuickBarStateMachine.State.Candidate
-import com.osfans.trime.ime.bar.QuickBarStateMachine.State.Tab
+import com.osfans.trime.ime.bar.InputBarStateMachine.BooleanKey.CandidateEmpty
+import com.osfans.trime.ime.bar.InputBarStateMachine.State.Always
+import com.osfans.trime.ime.bar.InputBarStateMachine.State.Candidate
+import com.osfans.trime.ime.bar.InputBarStateMachine.State.Tab
 import com.osfans.trime.util.BuildTransitionEvent
 import com.osfans.trime.util.EventStateMachine
 import com.osfans.trime.util.TransitionBuildBlock
 
-object QuickBarStateMachine {
+object InputBarStateMachine {
     enum class State {
         Always,
         Candidate,
@@ -31,11 +31,11 @@ object QuickBarStateMachine {
             from(Always) transitTo Candidate on (CandidateEmpty to false)
             from(Candidate) transitTo Always on (CandidateEmpty to true)
         }),
-        BarAttached({
+        PageWithBarShown({
             from(Always) transitTo Tab
             from(Candidate) transitTo Tab
         }),
-        WindowDetached({
+        PageHidden({
             // candidate state has higher priority so here it goes first
             from(Tab) transitTo Candidate on (CandidateEmpty to false)
             from(Tab) transitTo Always

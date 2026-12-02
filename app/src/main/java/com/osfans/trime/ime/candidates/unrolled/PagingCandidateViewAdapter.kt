@@ -37,10 +37,14 @@ open class PagingCandidateViewAdapter(
     var highlightedIndex: Int = -1
         private set
 
-    fun refreshWith(offset: Int, highlightedIndex: Int) {
+    /**
+     * Sets the window without clearing the list. The expanded page seeds itself
+     * with the first page synchronously, so [refresh] would blank it for the
+     * frames until the pager delivers the same page again.
+     */
+    fun prepare(offset: Int, highlightedIndex: Int) {
         this.offset = offset
         this.highlightedIndex = highlightedIndex
-        refresh()
     }
 
     override fun onCreateViewHolder(

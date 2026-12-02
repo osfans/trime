@@ -1,5 +1,6 @@
 /*
  * SPDX-FileCopyrightText: 2015 - 2026 Rime community
+ *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
@@ -7,6 +8,7 @@ package com.osfans.trime.ime.candidates.unrolled.page
 
 import android.view.Gravity
 import android.view.ViewGroup
+import androidx.transition.Fade
 import androidx.transition.Slide
 import androidx.transition.Transition
 import com.google.android.flexbox.AlignItems
@@ -21,8 +23,11 @@ import org.kodein.di.DI
 import splitties.dimensions.dp
 import splitties.views.dsl.core.wrapContent
 
-class FlexboxUnrolledCandidatePage(di: DI) : BaseUnrolledCandidatePage(di) {
-    override fun exitAnimation(nextWindow: InputPage): Transition = Slide().apply {
+class FlexboxUnrolledCandidatePage(di: DI, anchor: Int) : BaseUnrolledCandidatePage(di, anchor) {
+    /** The page fills the board, so it fades in place instead of sliding over the grid. */
+    override fun enterAnimation(from: InputPage?): Transition = Fade()
+
+    override fun exitAnimation(to: InputPage?): Transition = Slide().apply {
         slideEdge = Gravity.TOP
     }
 
