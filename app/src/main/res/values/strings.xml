@@ -268,4 +268,8 @@
     <string name="star_success">Added to favorites</string>
     <string name="ignore_system_gesture_insets">Ignore system gesture insets</string>
     <string name="clipboard_mask_sensitive">Mask sensitive data (such as passwords)</string>
+    <string name="candidates_collapse">Collapse expanded candidates</string>
+    <string name="candidates_backspace">Backspace</string>
+    <string name="candidates_page_up">Previous page of candidates</string>
+    <string name="candidates_page_down">Next page of candidates</string>
 </resources>
