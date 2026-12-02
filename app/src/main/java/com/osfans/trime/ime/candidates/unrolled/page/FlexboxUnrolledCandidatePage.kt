@@ -24,7 +24,7 @@ import org.kodein.di.DI
 import splitties.dimensions.dp
 import splitties.views.dsl.core.wrapContent
 
-class FlexboxUnrolledCandidatePage(di: DI, anchor: Int) : BaseUnrolledCandidatePage(di, anchor) {
+class FlexboxUnrolledCandidatePage(di: DI) : BaseUnrolledCandidatePage(di) {
     /** The page fills the board, so it fades in place instead of sliding over the grid. */
     override fun enterAnimation(from: InputPage?): Transition = Fade()
 

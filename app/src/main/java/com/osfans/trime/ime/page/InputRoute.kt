@@ -10,8 +10,8 @@ package com.osfans.trime.ime.page
  * Where the board should go. A route carries its parameters, so navigation no
  * longer depends on callers constructing page instances themselves.
  *
- * [Candidates.anchor] is the global candidate index the expanded grid starts
- * at, normally the highlighted candidate.
+ * The expanded candidates have no start index: the grid always shows the
+ * window from its first entry, because the inline row only shows a prefix.
  */
 sealed interface InputRoute {
     data object Keyboard : InputRoute
@@ -27,5 +27,5 @@ sealed interface InputRoute {
 
     data object Switches : InputRoute
 
-    data class Candidates(val anchor: Int = 0) : InputRoute
+    data object Candidates : InputRoute
 }

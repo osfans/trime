@@ -33,6 +33,6 @@ class TrimeInputPageFactory(override val di: DI) :
         InputRoute.Switches -> SwitchOptionPage(di)
         is InputRoute.Clipboard -> ClipboardPage(di, route.tab)
         is InputRoute.Segments -> SegmentsPage(di, route.text, route.sensitive)
-        is InputRoute.Candidates -> FlexboxUnrolledCandidatePage(di, route.anchor)
+        InputRoute.Candidates -> FlexboxUnrolledCandidatePage(di)
     }
 }
