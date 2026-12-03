@@ -11,12 +11,6 @@ import com.osfans.trime.util.virtualKeyCharacterMap
 import timber.log.Timber
 
 object KeyCode {
-    // Last-resort Android key-name lookup. It is a platform call that throws
-    // when not mocked, so tests stub it out via the injected function.
-    internal val defaultAndroidKeyNameToCode: (String) -> Int = { KeyEvent.keyCodeFromString("KEYCODE_$it") }
-
-    internal var androidKeyNameToCode: (String) -> Int = defaultAndroidKeyNameToCode
-
     fun isStandardKey(code: Int): Boolean = code in 1 until RimeKeyMapping.SYMBOL_CODE_OFFSET
 
     fun nameToKeyCode(name: String): Int {
@@ -27,7 +21,7 @@ object KeyCode {
         RimeKeyMapping.symbolNameToCode(name)?.let { return it }
         RimeKeyMapping.charToCode(name)?.let { return it }
 
-        val androidCode = androidKeyNameToCode(name)
+        val androidCode = runCatching { KeyEvent.keyCodeFromString("KEYCODE_$name") }.getOrDefault(0)
         if (androidCode > 0) return androidCode
 
         val rimeCode = RimeKeyMapping.nameToKeyCode(name)

@@ -1135,11 +1135,11 @@ class FloatingKeyboardDelegate(override val di: DI) : DIAware {
      * Portrait keeps the persisted preference, which defaults to the normal
      * docked keyboard.
      */
-    private fun shouldUseFloatingMode(): Boolean = FloatingKeyboardMode.shouldFloat(
-        landscape = isLandscapeWindow(),
-        dockedForSession = landscapeDockOverride,
-        portraitPreference = prefs.floatingKeyboard.portraitFloat.getValue(),
-    )
+    private fun shouldUseFloatingMode(): Boolean = if (isLandscapeWindow()) {
+        !landscapeDockOverride
+    } else {
+        prefs.floatingKeyboard.portraitFloat.getValue()
+    }
 
     private fun applyEffectiveFloatingMode(reevaluateKeyboard: Boolean = false) {
         val shouldFloat = shouldUseFloatingMode()

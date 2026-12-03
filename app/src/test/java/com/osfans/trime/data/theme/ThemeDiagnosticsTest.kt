@@ -9,7 +9,6 @@ import com.charleskorn.kaml.yamlMap
 import com.osfans.trime.data.theme.ThemeDiagnostics.Code
 import com.osfans.trime.data.theme.ThemeDiagnostics.Severity
 import com.osfans.trime.data.theme.model.GeneralStyle
-import com.osfans.trime.ime.keyboard.KeyCode
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
@@ -19,11 +18,6 @@ import java.io.File
 
 class ThemeDiagnosticsTest :
     BehaviorSpec({
-        // The Android key-name lookup is a platform call that throws when not
-        // mocked; the bare letters used by the fixtures resolve without it.
-        beforeTest { KeyCode.androidKeyNameToCode = { 0 } }
-        afterSpec { KeyCode.androidKeyNameToCode = KeyCode.defaultAndroidKeyNameToCode }
-
         /** Hex-only color parser; enough to tell colors from typos. */
         fun parseHex(value: String): Int? {
             val digits = when {
