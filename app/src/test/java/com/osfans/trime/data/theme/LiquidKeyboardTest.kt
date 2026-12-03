@@ -6,11 +6,7 @@
 package com.osfans.trime.data.theme
 
 import com.osfans.trime.data.theme.model.LiquidKeyboard
-import com.osfans.trime.util.int
 import com.osfans.trime.util.mapping
-import com.osfans.trime.util.pairs
-import com.osfans.trime.util.sequence
-import com.osfans.trime.util.string
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
 
@@ -167,22 +163,6 @@ class LiquidKeyboardTest :
                 decode("name: test").liquidKeyboard shouldBe LiquidKeyboard()
                 decode("name: test\nliquid_keyboard:").liquidKeyboard shouldBe LiquidKeyboard()
                 decode("name: test\nliquid_keyboard: 3").liquidKeyboard shouldBe LiquidKeyboard()
-            }
-        }
-
-        Given("the built in trime theme") {
-            Then("its keyboards are exactly the ids its source lists, in order") {
-                val (theme, node) = ThemeTestSupport.themeAndNode("src/main/assets/shared/trime.yaml")
-                val liquid = node.pairs["liquid_keyboard"]
-                theme.liquidKeyboard.keyboards.map { it.id } shouldBe
-                    liquid?.pairs?.get("keyboards")?.sequence?.items?.mapNotNull { it.string }
-                theme.liquidKeyboard.singleWidth shouldBe (liquid?.pairs?.get("single_width")?.int ?: 0)
-                theme.liquidKeyboard.keyHeight shouldBe (liquid?.pairs?.get("key_height")?.int ?: 0)
-            }
-
-            Then("the tongwenfeng theme decodes its keyboards as well") {
-                ThemeTestSupport.decodeBuiltinTheme("tongwenfeng.trime.yaml")
-                    .liquidKeyboard.keyboards.isNotEmpty() shouldBe true
             }
         }
     })

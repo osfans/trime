@@ -20,15 +20,7 @@ class ThemeScopeTest :
     BehaviorSpec({
         val theme = ThemeTestSupport.decodeBuiltinTheme("trime.yaml")
 
-        fun scope() = ThemeScope(theme) { value ->
-            val digits =
-                when {
-                    value.startsWith("#") -> value.substring(1)
-                    value.startsWith("0x", ignoreCase = true) -> value.substring(2)
-                    else -> null
-                }
-            digits?.let { runCatching { java.lang.Long.parseLong(it, 16).toInt() }.getOrNull() }
-        }
+        fun scope() = ThemeScope(theme, ThemeTestSupport::parseHexColor)
 
         val schemeA = mapOf("candidate_text_color" to "#112233")
         val schemeB = mapOf("candidate_text_color" to "#445566")
@@ -44,7 +36,7 @@ class ThemeScopeTest :
             s.updateScheme(schemeA)
             Then("colors resolves through the scheme") {
                 s.activeColorScheme shouldBe schemeA
-                s.colors.candidateTextColor shouldBe 0x112233
+                s.colors.candidateTextColor shouldBe 0xFF112233.toInt()
                 shouldThrow<IllegalArgumentException> { s.colors.backColor }
             }
         }
@@ -56,7 +48,7 @@ class ThemeScopeTest :
             Then("the colors view is replaced with the new scheme's values") {
                 s.activeColorScheme shouldBe schemeB
                 s.colors shouldNotBe colorsBefore
-                s.colors.candidateTextColor shouldBe 0x445566
+                s.colors.candidateTextColor shouldBe 0xFF445566.toInt()
             }
         }
         Given("a scope with an unresolvable scheme key") {

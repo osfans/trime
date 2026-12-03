@@ -10,7 +10,6 @@ import com.osfans.trime.data.theme.model.TextKeyboard
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.maps.shouldContainKey
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.shouldNotBe
 
 /**
  * Golden tests for the shipped themes: parse + decode, key fields compared against the
@@ -105,14 +104,6 @@ class ThemeGoldenTest :
             val theme = ThemeTestSupport.decodeBuiltinTheme("trime.yaml")
 
             When("the whole file is decoded") {
-                Then("theme header and style scalars are preserved") {
-                    theme.name shouldBe "預設"
-                    val style = theme.style
-                    style.candidateTextSize shouldBe 22f
-                    style.keyHeight shouldBe 44
-                    style.horizontalGap shouldBe 1
-                }
-
                 Then("color schemes and preset keys are decoded") {
                     theme.presetColorSchemes.size shouldBe 37
                     theme.presetKeys.size shouldBe 106

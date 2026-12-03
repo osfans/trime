@@ -5,8 +5,10 @@
 
 package com.osfans.trime.data.theme
 
+import android.util.Log
 import com.charleskorn.kaml.YamlMap
 import com.osfans.trime.util.mapping
+import timber.log.Timber
 import java.io.File
 
 /**
@@ -35,4 +37,55 @@ object ThemeTestSupport {
 
     /** Decodes a built-in theme source file (app/src/main/assets/shared/). */
     fun decodeBuiltinTheme(fileName: String): Theme = decodeThemeFile("src/main/assets/shared/$fileName")
+
+    /**
+     * Stand-in for `ColorUtils.parseColor`, which needs `android.graphics` and
+     * does not run on the JVM: `#`/`0x` hex, six-digit values opaque and
+     * eight-digit values wrapping to the signed Int representation.
+     */
+    fun parseHexColor(value: String): Int? {
+        val digits = when {
+            value.startsWith("#") -> value.substring(1)
+            value.startsWith("0x", ignoreCase = true) -> value.substring(2)
+            else -> return null
+        }
+        if (digits.length !in 1..8) return null
+        val number = digits.toLongOrNull(16) ?: return null
+        return when (digits.length) {
+            1, 2 -> (number shl 24).toInt()
+            in 3..6 -> (0xff000000L or number).toInt()
+            else -> number.toInt()
+        }
+    }
+}
+
+/** Collects the lines a [Timber] tree receives, as `"I message"` / `"W message"`. */
+class CollectingTree(private val lines: MutableList<String>) : Timber.Tree() {
+    override fun log(
+        priority: Int,
+        tag: String?,
+        message: String,
+        t: Throwable?,
+    ) {
+        val level =
+            when (priority) {
+                Log.INFO -> "I"
+                Log.WARN -> "W"
+                else -> "?"
+            }
+        lines += "$level $message"
+    }
+}
+
+/** Runs [block] and returns what it logged through a [CollectingTree]. */
+fun captureLogs(block: () -> Unit): List<String> {
+    val lines = mutableListOf<String>()
+    val tree = CollectingTree(lines)
+    Timber.plant(tree)
+    try {
+        block()
+    } finally {
+        Timber.uproot(tree)
+    }
+    return lines
 }
