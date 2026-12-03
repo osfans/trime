@@ -51,7 +51,14 @@ private class EnterDisplayFixture(mode: Int = EnterKeyDisplayDelegate.Mode.ACTIO
         actionId: Int = EditorInfo.IME_ACTION_UNSPECIFIED,
         actionLabel: CharSequence? = null,
     ) {
-        delegate.updateLabel(inputType, imeOptions, actionId, actionLabel)
+        delegate.updateLabelOnEditorInfo(
+            EditorInfo().apply {
+                this.inputType = inputType
+                this.imeOptions = imeOptions
+                this.actionId = actionId
+                this.actionLabel = actionLabel
+            },
+        )
     }
 }
 

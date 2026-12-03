@@ -9,7 +9,7 @@ import com.charleskorn.kaml.Yaml
 import com.charleskorn.kaml.YamlConfiguration
 import com.osfans.trime.core.data.DataManager
 import com.osfans.trime.data.prefs.AppPrefs
-import com.osfans.trime.ime.keyboard.InputFeedbackManager
+import com.osfans.trime.ime.feedback.InputFeedbackManager
 import com.osfans.trime.util.FileUtils
 import kotlinx.serialization.decodeFromString
 import timber.log.Timber

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-package com.osfans.trime.ime.keyboard
+package com.osfans.trime.ime.feedback
 
 import android.content.Context
 import android.media.AudioAttributes

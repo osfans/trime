@@ -7,6 +7,7 @@ package com.osfans.trime.data.theme
 
 import android.util.Log
 import com.charleskorn.kaml.YamlMap
+import com.charleskorn.kaml.YamlNode
 import com.osfans.trime.util.mapping
 import timber.log.Timber
 import java.io.File
@@ -37,6 +38,20 @@ object ThemeTestSupport {
 
     /** Decodes a built-in theme source file (app/src/main/assets/shared/). */
     fun decodeBuiltinTheme(fileName: String): Theme = decodeThemeFile("src/main/assets/shared/$fileName")
+
+    /**
+     * Expands the librime DSL subset in [node] and decodes the result, without
+     * touching files: the source-file lookup is replaced by [loadResource].
+     */
+    fun decodeSource(
+        themeId: String,
+        node: YamlNode,
+        loadResource: (String) -> YamlNode?,
+    ): Theme {
+        val expanded = ThemeDslExpander.expand(themeId, node, loadResource)
+        val mapping = expanded.mapping ?: error("$themeId: YAML root is not a mapping")
+        return yaml.decodeFromYamlNode(mapping)
+    }
 
     /**
      * Stand-in for `ColorUtils.parseColor`, which needs `android.graphics` and

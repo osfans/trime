@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-package com.osfans.trime.ime.keyboard
+package com.osfans.trime.ime.feedback
 
 /** Main-thread owner of one lazily initialized feedback resource. */
 internal class FeedbackResource<T : Any>(private val release: (T) -> Unit) {
