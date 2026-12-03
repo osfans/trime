@@ -24,6 +24,7 @@ import com.osfans.trime.data.theme.ThemeManager
 import com.osfans.trime.data.theme.model.LiquidKeyboard
 import com.osfans.trime.ime.core.TrimeInputMethodService
 import com.osfans.trime.ime.dialog.EnabledSchemaPickerDialog
+import com.osfans.trime.ime.feedback.InputFeedbackManager
 import com.osfans.trime.ime.keyboard.KeyboardPage
 import com.osfans.trime.ime.page.InputNavigator
 import com.osfans.trime.ime.page.InputRoute

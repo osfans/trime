@@ -49,7 +49,7 @@ import com.osfans.trime.data.theme.ColorManager
 import com.osfans.trime.data.theme.ThemeManager
 import com.osfans.trime.data.theme.ThemeScope
 import com.osfans.trime.ime.composition.CandidatesView
-import com.osfans.trime.ime.keyboard.InputFeedbackManager
+import com.osfans.trime.ime.feedback.InputFeedbackManager
 import com.osfans.trime.receiver.RimeIntentReceiver
 import com.osfans.trime.util.PackageNameCache
 import com.osfans.trime.util.any
