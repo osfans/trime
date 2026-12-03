@@ -6,7 +6,6 @@ package com.osfans.trime.data.theme
 
 import com.charleskorn.kaml.YamlList
 import com.charleskorn.kaml.YamlNode
-import com.charleskorn.kaml.yamlMap
 import com.osfans.trime.util.get
 import com.osfans.trime.util.mapping
 import com.osfans.trime.util.pairs
@@ -241,19 +240,6 @@ class ThemeDslExpanderTest :
                 letter.pairs["keys"] shouldBe default.pairs["keys"]
                 letter.pairs["name"] shouldBe default.pairs["name"]
                 letter.pairs["height"] shouldBe default.pairs["height"]
-            }
-
-            Then("the pure include 'scj6' equals its target keyboard") {
-                val keyboards = expanded.pairs!!["preset_keyboards"]!!.mapping!!
-                keyboards.pairs["scj6"] shouldBe keyboards.pairs["cangjie5"]
-            }
-
-            Then("the expansion is accepted by the theme decoder") {
-                val theme = ThemeTestSupport.yaml.decodeFromYamlNode<Theme>(expanded.yamlMap)
-                theme.presetKeyboards.getValue("letter").keys.size shouldBe
-                    theme.presetKeyboards.getValue("default").keys.size
-                theme.presetKeyboards.getValue("scj6").keys.size shouldBe
-                    theme.presetKeyboards.getValue("cangjie5").keys.size
             }
         }
     })

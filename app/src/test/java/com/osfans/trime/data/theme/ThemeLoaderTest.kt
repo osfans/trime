@@ -4,7 +4,6 @@
 
 package com.osfans.trime.data.theme
 
-import android.util.Log
 import com.charleskorn.kaml.YamlNode
 import com.osfans.trime.util.mapping
 import com.osfans.trime.util.pairs
@@ -257,24 +256,6 @@ class ThemeLoaderTest :
         }
 
         Given("theme diagnostics") {
-            /** Collects the lines the loader logs, one per finding. */
-            class CollectingTree(val lines: MutableList<String>) : Timber.Tree() {
-                override fun log(
-                    priority: Int,
-                    tag: String?,
-                    message: String,
-                    t: Throwable?,
-                ) {
-                    val level =
-                        when (priority) {
-                            Log.INFO -> "I"
-                            Log.WARN -> "W"
-                            else -> "?"
-                        }
-                    lines += "$level $message"
-                }
-            }
-
             val lines = mutableListOf<String>()
             val tree = CollectingTree(lines)
             beforeTest { Timber.plant(tree) }
