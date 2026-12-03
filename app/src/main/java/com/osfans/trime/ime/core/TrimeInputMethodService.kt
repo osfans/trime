@@ -293,20 +293,22 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
                 it.data.let msg@{
                     if (it.isVirtual) {
                         when (it.value.value) {
-                            RimeKeyMapping.RimeKey_Return ->
-                                if (it.modifiers.isReturnChord()) {
+                            RimeKeyMapping.RimeKey_Return -> {
+                                val modifiers = it.modifiers
+                                if (modifiers.shift || modifiers.ctrl || modifiers.alt || modifiers.meta) {
                                     sendDownUpKeyEvent(
                                         it.value.keyCode,
-                                        it.modifiers.metaState or meta(
-                                            alt = it.modifiers.alt,
-                                            shift = it.modifiers.shift,
-                                            ctrl = it.modifiers.ctrl,
-                                            meta = it.modifiers.meta,
+                                        modifiers.metaState or meta(
+                                            alt = modifiers.alt,
+                                            shift = modifiers.shift,
+                                            ctrl = modifiers.ctrl,
+                                            meta = modifiers.meta,
                                         ),
                                     )
                                 } else {
                                     handleReturnKey()
                                 }
+                            }
 
                             else -> {
                                 val keyCode = it.value.keyCode
@@ -1192,9 +1194,3 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         showingDialog = dialog
     }
 }
-
-/**
- * A virtual Return carrying shift, control, alt, or meta is a key chord and is
- * forwarded with the modifier keys. Caps Lock or Num Lock alone is not.
- */
-internal fun KeyModifiers.isReturnChord(): Boolean = shift || ctrl || alt || meta

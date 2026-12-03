@@ -525,3 +525,42 @@ class Keyboard(
         const val SEARCH_DISTANCE = 1.4f
     }
 }
+
+/** Positive-wins cascade for gaps and heights: `0`/null falls through to the style value. */
+private fun resolvePositive(
+    config: Int?,
+    style: Int,
+    unit: (Int) -> Int = { it },
+): Int = if (config != null && config > 0) unit(config) else unit(style)
+
+/** Non-negative-wins cascade; `-1` is the absent sentinel while `0` is a legal override. */
+private fun resolveNonNegative(
+    config: Float?,
+    style: Float,
+): Float = if (config != null && config >= 0f) config else style
+
+/** Int overload of [resolveNonNegative]. */
+private fun resolveNonNegative(
+    config: Int?,
+    style: Int,
+): Int = if (config != null && config >= 0) config else style
+
+/** Non-zero-wins cascade for offsets: key -> keyboard -> style, negatives kept. */
+private fun resolveOffset(
+    key: Float,
+    keyboard: Float,
+    style: Float,
+): Float = if (key != 0f) {
+    key
+} else if (keyboard != 0f) {
+    keyboard
+} else {
+    style
+}
+
+/** Landscape value when in landscape and the theme provides one, otherwise the portrait value. */
+private fun pickLandscape(
+    value: Int,
+    landscapeValue: Int,
+    landscape: Boolean,
+): Int = if (landscape && landscapeValue > 0) landscapeValue else value
