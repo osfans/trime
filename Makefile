@@ -16,7 +16,7 @@ endif
 
 
 .PHONY: all clean build debug check spotlessCheck spotlessApply clang-format-lint clang-format style-lint \
-style-apply patch-apply release install translate ndk android
+style-apply patch-apply release install translate ndk android cmake-version
 
 all: release
 
@@ -39,6 +39,9 @@ spotlessApply:
 
 cmake-format:
 	cmake-format -i app/src/main/jni/cmake/*.cmake app/src/main/jni/CMakeLists.txt
+
+cmake-version:
+	@sed -n 's/.*DEFAULT_CMAKE = "\([^"]*\)".*/cmake-version=\1/p' build-logic/convention/src/main/kotlin/Versions.kt
 
 # Currently we are using clang-format version 22.1.8
 clang-format-lint:
