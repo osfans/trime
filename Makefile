@@ -3,7 +3,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 mainDir=app/src/main
-resDir=$(mainDir)/res
 jniDir=$(mainDir)/jni
 
 ifdef ComSpec
@@ -16,7 +15,7 @@ endif
 
 
 .PHONY: all clean build debug check spotlessCheck spotlessApply clang-format-lint clang-format style-lint \
-style-apply patch-apply release install translate ndk android cmake-version
+style-apply patch-apply release install cmake-version
 
 all: release
 
@@ -76,28 +75,8 @@ reuse:
 cliff:
 	git-cliff -o CHANGELOG.md
 
-TRANSLATE=$(resDir)/values-zh-rCN/strings.xml
 release: patch-apply
 	$(GRADLEW) :app:assembleRelease
 
 install: release
 	$(GRADLEW) installRelease
-
-$(TRANSLATE): $(resDir)/values-zh-rTW/strings.xml
-	@echo "translate traditional to simple Chinese: $@"
-	@mkdir -p $(resDir)/values-zh-rCN
-	@opencc -c tw2sp -i $< -o $@
-
-translate: $(TRANSLATE)
-
-ndk:
-	(cd $(mainDir); ndk-build)
-
-android:
-	cmake -Bbuild-$@ -H$(jniDir)\
-		-DCMAKE_SYSTEM_NAME=Android \
-		-DCMAKE_ANDROID_STL_TYPE=c++_static \
-		-DCMAKE_SYSTEM_VERSION=14 \
-		-DCMAKE_ANDROID_NDK_TOOLCHAIN_VERSION=clang \
-		-DCMAKE_ANDROID_ARCH_ABI=armeabi
-	${MAKE} -C build-$@ rime_jni
