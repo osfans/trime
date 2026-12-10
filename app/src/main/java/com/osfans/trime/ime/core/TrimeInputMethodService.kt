@@ -15,6 +15,8 @@ import android.graphics.RectF
 import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.text.InputType
 import android.view.InputDevice
@@ -29,6 +31,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InlineSuggestionsRequest
 import android.view.inputmethod.InlineSuggestionsResponse
+import android.view.inputmethod.InputConnection
 import android.widget.FrameLayout
 import androidx.annotation.Keep
 import androidx.annotation.RequiresApi
@@ -74,6 +77,12 @@ import timber.log.Timber
 open class TrimeInputMethodService : LifecycleInputMethodService() {
     private lateinit var rime: RimeConnection
     private val jobs = Channel<Job>(capacity = Channel.UNLIMITED)
+
+    /**
+     * Where a key that lost its input connection is re-dispatched. The framework swaps
+     * [currentInputConnection] on the main thread, so the retry has to look from there.
+     */
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     private val prefs = AppPrefs.defaultInstance()
     private lateinit var decorView: View
@@ -314,15 +323,22 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
                                 val keyCode = it.value.keyCode
                                 if (keyCode != KeyEvent.KEYCODE_UNKNOWN) {
                                     // recognized keyCode
-                                    sendDownUpKeyEvent(
-                                        keyCode,
-                                        it.modifiers.metaState or meta(
-                                            alt = it.modifiers.alt,
-                                            shift = it.modifiers.shift,
-                                            ctrl = it.modifiers.ctrl,
-                                            meta = it.modifiers.meta,
-                                        ),
-                                    )
+                                    val typed = keyCharOf(it)
+                                    if (typed != null && !it.modifiers.ctrl &&
+                                        !it.modifiers.alt && !it.modifiers.meta
+                                    ) {
+                                        sendCharKeeping(typed)
+                                    } else {
+                                        sendDownUpKeyEventKeeping(
+                                            keyCode,
+                                            it.modifiers.metaState or meta(
+                                                alt = it.modifiers.alt,
+                                                shift = it.modifiers.shift,
+                                                ctrl = it.modifiers.ctrl,
+                                                meta = it.modifiers.meta,
+                                            ),
+                                        )
+                                    }
                                     if (it.modifiers.ctrl && keyCode == KeyEvent.KEYCODE_C) clearTextSelection()
                                 } else {
                                     if (it.value.value > 0) {
@@ -341,9 +357,13 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
                             // recognized keyCode
                             val eventTime = SystemClock.uptimeMillis()
                             if (it.modifiers.release) {
-                                sendUpKeyEvent(eventTime, keyCode, it.modifiers.metaState)
+                                retryOnStaleConnection {
+                                    sendUpKeyEvent(SystemClock.uptimeMillis(), keyCode, it.modifiers.metaState)
+                                }
                             } else {
-                                sendDownKeyEvent(eventTime, keyCode, it.modifiers.metaState)
+                                retryOnStaleConnection {
+                                    sendDownKeyEvent(SystemClock.uptimeMillis(), keyCode, it.modifiers.metaState)
+                                }
                             }
                         } else {
                             if (!it.modifiers.release && it.value.value > 0) {
@@ -774,10 +794,25 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         val ic = currentInputConnection ?: return
 
         // when composing text equals commit content, finish composing text as-is
-        if (composingText.isNotEmpty() && composingText == text) {
+        val delivered = if (composingText.isNotEmpty() && composingText == text) {
             ic.finishComposingText()
         } else {
             ic.commitText(text, 1)
+        }
+        // A key typed into a field that just took focus can be swallowed: the app tears down and
+        // rebuilds its input connection for autofill, and the outgoing text reaches the replaced
+        // connection, which answers true and then discards it. Chrome does this for card fields,
+        // so the first character of every card name and number used to vanish while later keys
+        // went through. The answer therefore proves nothing; the editor's own text is the only
+        // trustworthy witness, so read it back and commit again when the text is missing.
+        if (!delivered) {
+            retryOnStaleConnection {
+                currentInputConnection?.commitText(text, 1) ?: false
+            }
+        } else if (committedTextMissing(ic, text) != false) {
+            // Either the editor does not show the text, or it will not answer at all because the
+            // connection was replaced. Both mean the character may be lost.
+            reCommitUntilVisible(text, COMMIT_VERIFY_ATTEMPTS)
         }
         lastCommittedText = text
         composingText = ""
@@ -856,6 +891,112 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
     }
 
     /**
+     * The character a virtual key stands for, when it carries one worth verifying.
+     *
+     * Only printable ASCII qualifies: it is what a field shows verbatim, so the text read back
+     * from the editor can be compared against it.
+     */
+    private fun keyCharOf(message: RimeMessage.KeyMessage.Data): Char? {
+        val value = message.value.value
+        if (value !in 0x20..0x7e) return null
+        return value.toChar()
+    }
+
+    /**
+     * Types [char] in a way that survives a field which has just taken focus.
+     *
+     * The app may still be swapping its input connection, and a key event sent into that gap is
+     * accepted and then dropped, so the first character of every card field used to vanish.
+     * Commit the character as text instead, which is what the candidates use and what every
+     * other soft keyboard does for typed characters, then confirm the editor really shows it.
+     */
+    private fun sendCharKeeping(char: Char) {
+        val text = char.toString()
+        val ic = currentInputConnection
+        if (ic == null) {
+            // The framework has not handed over the connection for the field that just took
+            // focus. Waiting for it keeps the character instead of dropping it, which is what
+            // used to happen to the first key typed into a card field.
+            commitWhenConnected(text, COMMIT_VERIFY_ATTEMPTS)
+            return
+        }
+        ic.commitText(text, 1)
+        if (committedTextMissing(ic, text) != false) {
+            reCommitUntilVisible(text, COMMIT_VERIFY_ATTEMPTS)
+        }
+    }
+
+    /**
+     * Commits [text] once the editor is reachable, or gives up after [attempts].
+     */
+    private fun commitWhenConnected(
+        text: String,
+        attempts: Int,
+    ) {
+        if (attempts <= 0) {
+            Timber.w("Gave up waiting for an input connection to commit %s", text)
+            return
+        }
+        mainHandler.postDelayed(
+            {
+                val ic = currentInputConnection
+                if (ic == null) {
+                    commitWhenConnected(text, attempts - 1)
+                } else {
+                    ic.commitText(text, 1)
+                    if (committedTextMissing(ic, text) != false) {
+                        reCommitUntilVisible(text, COMMIT_VERIFY_ATTEMPTS)
+                    }
+                }
+            },
+            COMMIT_VERIFY_DELAY_MS,
+        )
+    }
+
+    /**
+     * Whether the editor is missing [text] right after it answered a commit.
+     *
+     * Null means the editor will not read back (password fields do not), so there is nothing to
+     * judge by and the caller leaves the commit alone.
+     */
+    private fun committedTextMissing(
+        ic: InputConnection,
+        text: String,
+    ): Boolean? {
+        val before = runCatching { ic.getTextBeforeCursor(text.length, 0)?.toString() }.getOrNull()
+            ?: return null
+        return !before.endsWith(text)
+    }
+
+    /**
+     * Commits [text] again until the editor reports it, or the budget runs out.
+     *
+     * Each attempt reads the editor first, so a commit that did land is never repeated: the
+     * character would appear twice.
+     */
+    private fun reCommitUntilVisible(
+        text: String,
+        attempts: Int,
+    ) {
+        if (attempts <= 0) {
+            Timber.w("Gave up re-committing %s; the editor never reported it", text)
+            return
+        }
+        mainHandler.postDelayed(
+            {
+                val ic = currentInputConnection
+                if (ic != null && committedTextMissing(ic, text) == false) return@postDelayed
+                // The text is not in the editor, or the editor cannot be read because the
+                // connection it was sent to is gone. Commit again, so the character lands on
+                // whichever connection the app settles on.
+                if (ic != null) ic.commitText(text, 1)
+                reCommitUntilVisible(text, attempts - 1)
+            },
+            COMMIT_VERIFY_DELAY_MS,
+        )
+    }
+
+    /**
      * Same as [InputMethodService.sendDownUpKeyEvents] but also allows to set meta state.
      *
      * @param keyEventCode The key code to send, use a key code defined in Android's [KeyEvent].
@@ -901,6 +1042,50 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
             sendUpKeyEvent(eventTime, KeyEvent.KEYCODE_ALT_LEFT)
         }
         return true
+    }
+
+    /**
+     * Sends a key that carries a character to the editor, keeping it when the framework still
+     * hands back a stale [InputConnection].
+     *
+     * Focusing a field an autofill service can fill (a credit-card name or number, for one)
+     * makes the app tear down and rebuild its input connection. The first key typed afterwards
+     * goes to the connection that was already replaced, so `InputConnection.sendKeyEvent`
+     * answers false and the character never reaches the editor — which is why the first letter
+     * of every name typed into a card form used to vanish.
+     *
+     * The retry runs on the main thread and re-reads [currentInputConnection] each time, since
+     * that is the value the framework swaps in once the app's new connection is bound.
+     */
+    fun sendDownUpKeyEventKeeping(
+        keyEventCode: Int,
+        metaState: Int = meta(),
+    ) {
+        val deliver = {
+            sendDownKeyEvent(SystemClock.uptimeMillis(), keyEventCode, metaState) and
+                sendUpKeyEvent(SystemClock.uptimeMillis(), keyEventCode, metaState)
+        }
+        retryOnStaleConnection(deliver)
+    }
+
+    /**
+     * Runs [deliver] until the editor accepts it, retrying on the main thread because that is
+     * where the framework swaps in the replacement connection.
+     */
+    private fun retryOnStaleConnection(deliver: () -> Boolean) {
+        StaleConnectionRetry.deliver(
+            deliver = deliver,
+            schedule = { retry -> mainHandler.postDelayed(retry, StaleConnectionRetry.DELAY_MS) },
+            onDrop = { Timber.w("Dropped a key: the input connection stayed inactive") },
+        )
+    }
+
+    private companion object {
+        /** How many times a swallowed commit is offered again before it is reported as lost. */
+        const val COMMIT_VERIFY_ATTEMPTS = 60
+
+        /** Gap before re-reading the editor, long enough for a commit to settle. */
+        const val COMMIT_VERIFY_DELAY_MS = 12L
     }
 
     private fun forwardKeyEvent(event: KeyEvent): Boolean {
