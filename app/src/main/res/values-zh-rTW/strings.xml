@@ -259,6 +259,8 @@
     <string name="shared_input_state">按應用程式區分輸入狀態</string>
     <string name="shared_input_state_global">所有應用程式共用</string>
     <string name="shared_input_state_per_app">各應用程式互不影響</string>
+    <string name="respect_private_input">不從私密輸入框學習</string>
+    <string name="respect_private_input_summary">在應用程式標記為私密的輸入框（如無痕視窗）中不學習。密碼輸入框一律不學習。</string>
     <string name="update_config">更新設定</string>
     <string name="share">分享</string>
     <string name="word_segment">分詞</string>

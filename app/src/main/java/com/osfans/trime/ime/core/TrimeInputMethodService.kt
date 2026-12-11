@@ -35,6 +35,7 @@ import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
+import com.osfans.trime.core.InputContextRequest
 import com.osfans.trime.core.KeyModifiers
 import com.osfans.trime.core.KeyValue
 import com.osfans.trime.core.RimeApi
@@ -227,6 +228,8 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
             Timber.e(e)
         }
     }
+
+    private fun privateModeOf(capabilities: EditorCapabilities): Boolean = capabilities.shouldSkipLearning(prefs.general.respectPrivateInput.getValue())
 
     private fun registerReceiver() {
         val intentFilter =
@@ -690,10 +693,12 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         composingText = ""
         Timber.d("onStartInput: restarting=$restarting")
         editorGeneration++
-        val isNullType = attribute.inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_NULL
+        val capabilities = EditorCapabilities.fromEditorInfo(attribute)
+        val isNullType = capabilities.isNullInputType
         val pkgName = resolvePackageName(attribute)
+        val privateMode = privateModeOf(capabilities)
         postRimeJob {
-            activateSession(pkgName)
+            activateSession(InputContextRequest(pkgName, privateMode))
             if (restarting) {
                 // when input restarts in the same editor, clear previous composition
                 clearComposition()
@@ -727,13 +732,16 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         // both cheap and most likely to succeed.
         RimeDaemon.ensureRimeStarted()
         InputFeedbackManager.startInput()
+        val pkgName = resolvePackageName(attribute)
+        val privateMode = privateModeOf(EditorCapabilities.fromEditorInfo(attribute))
+        val request = InputContextRequest(pkgName, privateMode)
         postRimeJob {
+            activateSession(request)
             updateRimeOption(this)
         }
         val (useVirtualKeyboard, useCandidatesView) =
             inputDeviceManager.evaluateOnStartInputView(attribute, this)
         if (useVirtualKeyboard) {
-            val pkgName = resolvePackageName(attribute)
             if (rime.run { isSessionPending(pkgName) && isReady }) {
                 // [InputView.startInput] reads the active session (it picks the
                 // keyboard by schema), so it must not run before the switch. The
@@ -743,7 +751,7 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
                 // instead of leaving the window empty.
                 val generation = editorGeneration
                 postRimeJob {
-                    activateSession(pkgName)
+                    activateSession(request)
                     withContext(Dispatchers.Main) {
                         if (generation == editorGeneration) startInputView(attribute, restarting)
                     }
