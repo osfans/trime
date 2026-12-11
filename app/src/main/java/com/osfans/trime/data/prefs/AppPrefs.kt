@@ -100,6 +100,7 @@ class AppPrefs(
             const val INLINE_SUGGESTIONS = "inline_suggestions"
             const val PREFERRED_VOICE_INPUT = "preferred_voice_input"
             const val SHARED_INPUT_STATE = "shared_input_state"
+            const val RESPECT_PRIVATE_INPUT = "respect_private_input"
         }
 
         enum class SharedInputState(override val stringRes: Int) : PreferenceDelegateEnum {
@@ -114,6 +115,13 @@ class AppPrefs(
         val asciiSwitchTips = switch(R.string.ascii_switch_tips, ASCII_SWITCH_TIPS, true)
         val inlineSuggestions = switch(R.string.inline_suggestions, INLINE_SUGGESTIONS, true)
         val sharedInputState = enum(R.string.shared_input_state, SHARED_INPUT_STATE, SharedInputState.GLOBAL)
+        val respectPrivateInput =
+            switch(
+                R.string.respect_private_input,
+                RESPECT_PRIVATE_INPUT,
+                true,
+                R.string.respect_private_input_summary,
+            )
 
         val preferredVoiceInput = list(
             R.string.preferred_voice_input,
