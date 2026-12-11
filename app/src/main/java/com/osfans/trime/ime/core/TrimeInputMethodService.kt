@@ -228,6 +228,12 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         }
     }
 
+    private fun privateModeOf(info: EditorInfo): Boolean = EditorInputPrivacy.isPrivateInput(
+        info.imeOptions,
+        info.inputType,
+        prefs.general.respectPrivateInput.getValue(),
+    )
+
     private fun registerReceiver() {
         val intentFilter =
             IntentFilter().apply {
@@ -692,8 +698,10 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         editorGeneration++
         val isNullType = attribute.inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_NULL
         val pkgName = resolvePackageName(attribute)
+        val privateMode = privateModeOf(attribute)
         postRimeJob {
             activateSession(pkgName)
+            setPrivateMode(privateMode)
             if (restarting) {
                 // when input restarts in the same editor, clear previous composition
                 clearComposition()
@@ -727,8 +735,10 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         // both cheap and most likely to succeed.
         RimeDaemon.ensureRimeStarted()
         InputFeedbackManager.startInput()
+        val privateMode = privateModeOf(attribute)
         postRimeJob {
             updateRimeOption(this)
+            setPrivateMode(privateMode)
         }
         val (useVirtualKeyboard, useCandidatesView) =
             inputDeviceManager.evaluateOnStartInputView(attribute, this)
