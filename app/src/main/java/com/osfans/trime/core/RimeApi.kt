@@ -48,6 +48,8 @@ interface RimeApi {
     /** Puts back the mode [forceAsciiMode] replaced; false when nothing was forced. */
     suspend fun restoreAsciiMode(): Boolean
 
+    suspend fun setPrivateMode(value: Boolean)
+
     suspend fun deploy()
 
     suspend fun updateConfig()

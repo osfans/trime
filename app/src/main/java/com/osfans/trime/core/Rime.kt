@@ -73,6 +73,10 @@ class Rime :
     /** ASCII mode to put back when the forced one is released. */
     private var asciiBeforeForce: Boolean? = null
 
+    private var privateMode = false
+
+    private var sessionsDropped = false
+
     /** `app_options` of the deployed `default` config, loaded on first use. */
     private var appOptions: Map<String, Map<String, Boolean>>? = null
 
@@ -134,11 +138,13 @@ class Rime :
             }
         }
         registerRimeMessageHandler(deployHandler)
+        var restarted = false
         try {
             withRimeContext {
                 exitRime()
                 startRime(true)
                 onSessionsDropped()
+                restarted = true
             }
             val success =
                 withContext(Dispatchers.IO) {
@@ -147,8 +153,8 @@ class Rime :
                     }
                 }
             check(success) { "Rime deploy failed" }
-            withRimeContext { restoreRequestedSession() }
         } finally {
+            if (restarted) withRimeContext { restoreRequestedSession() }
             unregisterRimeMessageHandler(deployHandler)
         }
     }
@@ -176,11 +182,15 @@ class Rime :
             }
         }
         registerRimeMessageHandler(syncHandler)
+        var dropped = false
         val syncOk =
             try {
                 val started =
                     withRimeContext {
-                        syncRimeUserData().also { onSessionsDropped() }
+                        syncRimeUserData().also {
+                            onSessionsDropped()
+                            dropped = true
+                        }
                     }
                 started && withContext(Dispatchers.IO) {
                     withTimeout(5.minutes) {
@@ -189,10 +199,8 @@ class Rime :
                 }
             } finally {
                 unregisterRimeMessageHandler(syncHandler)
+                if (dropped) withRimeContext { restoreRequestedSession() }
             }
-        if (syncOk) {
-            withRimeContext { restoreRequestedSession() }
-        }
         // Mirror the local user data dir back to the external tree, so the
         // userdb dumps written by the maintenance above are pushed out.
         return syncOk && UserDataManager.sync()
@@ -216,6 +224,7 @@ class Rime :
 
     override suspend fun simulateKeySequence(sequence: String): Boolean = withRimeContext {
         Timber.d("simulateKeySequence: $sequence")
+        ensureInputSession()
         if (simulateRimeKeySequence(sequence)) {
             val commit = getRimeCommit()
             val input = getRimeRawInput()
@@ -232,10 +241,12 @@ class Rime :
     }
 
     override suspend fun selectCandidate(idx: Int, global: Boolean): Boolean = withRimeContext {
+        ensureInputSession()
         selectRimeCandidate(idx, global).also { emitResponse() }
     }
 
     override suspend fun deleteCandidate(idx: Int, global: Boolean): Boolean = withRimeContext {
+        ensureInputSession()
         deleteRimeCandidate(idx, global).also { emitResponse() }
     }
 
@@ -264,7 +275,10 @@ class Rime :
         RimeSchema(getCurrentRimeSchema())
     }
 
-    override suspend fun commitComposition(): Boolean = withRimeContext { commitRimeComposition().also { if (it) emitResponse() } }
+    override suspend fun commitComposition(): Boolean = withRimeContext {
+        ensureInputSession()
+        commitRimeComposition().also { if (it) emitResponse() }
+    }
 
     override suspend fun clearComposition() = withRimeContext {
         clearRimeComposition()
@@ -299,6 +313,11 @@ class Rime :
 
     override suspend fun restoreAsciiMode(): Boolean = withRimeContext { restoreAsciiModeInternal() }
 
+    override suspend fun setPrivateMode(value: Boolean) = withRimeContext {
+        privateMode = value
+        applyPrivateMode()
+    }
+
     override suspend fun setNullInputType(value: Boolean) = withRimeContext {
         isNullInputType = value
     }
@@ -323,11 +342,13 @@ class Rime :
     private fun activateSessionInternal(pkgName: String?) {
         requestedPkgName = pkgName
         val target = targetSessionOf(pkgName)
-        if (activePkgName == target) return
+        // After a drop, GLOBAL mode still looks current (both null) even though
+        // the native session is gone. Recreate it instead of skipping.
+        if (activePkgName == target && !sessionsDropped) return
 
         // The mode was forced for an editor of the session being left; undo it
         // there, before that session stops being the active one.
-        restoreAsciiModeInternal()
+        if (!sessionsDropped) restoreAsciiModeInternal()
 
         val label = target ?: "shared state"
         val result = activateRimeSession(target)
@@ -336,6 +357,7 @@ class Rime :
             Timber.w("Failed to activate session for $label")
             return
         }
+        sessionsDropped = false
         activePkgName = target
         if (result == SESSION_CREATED && target != null) {
             // A new session starts from what librime restored (user.yaml), so
@@ -343,6 +365,7 @@ class Rime :
             setRimeProperty("client_app", target)
             appOptionsOf(target).forEach { (name, value) -> setRimeOption(name, value) }
         }
+        applyPrivateMode()
         val action = if (result == SESSION_CREATED) "created" else "reused"
         Timber.d("Session for $label $action, pool=${rimeSessionCount()}")
         // Refresh the cached status the UI reads, and keep the mode-switch tip
@@ -376,8 +399,13 @@ class Rime :
         return true
     }
 
+    private fun applyPrivateMode() {
+        if (getRimeOption(PRIVATE_MODE) != privateMode) setRimeOption(PRIVATE_MODE, privateMode)
+    }
+
     private fun onSessionsDropped() {
         activePkgName = null
+        sessionsDropped = true
         // The sessions are gone, so there is nothing left to restore into; the
         // deployed configuration may have changed with them.
         asciiBeforeForce = null
@@ -385,6 +413,12 @@ class Rime :
     }
 
     private fun restoreRequestedSession() = activateSessionInternal(requestedPkgName)
+
+    private fun ensureInputSession() {
+        if (!sessionsDropped) return
+        activateSessionInternal(requestedPkgName)
+        if (sessionsDropped) applyPrivateMode()
+    }
 
     private fun startRime(fullCheck: Boolean) {
         DataManager.sync()
@@ -408,6 +442,7 @@ class Rime :
     }
 
     private fun processKeyInner(value: Int, modifiers: Int, isVirtual: Boolean): Boolean {
+        ensureInputSession()
         lastAsciiTipsText = asciiTipsText(getRimeStatus())
         val handled = processRimeKey(value, modifiers)
         emitResponse()
@@ -588,6 +623,8 @@ class Rime :
         private const val SESSION_CREATED = 2
 
         private const val ASCII_MODE = "ascii_mode"
+
+        private const val PRIVATE_MODE = "private_mode"
 
         private val messageFlow_ =
             MutableSharedFlow<RimeMessage<*>>(
