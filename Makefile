@@ -15,7 +15,7 @@ endif
 
 
 .PHONY: all clean build debug check spotlessCheck spotlessApply clang-format-lint clang-format style-lint \
-style-apply patch-apply release install cmake-version
+style-apply patch-apply release install cmake-version tag
 
 all: release
 
@@ -71,9 +71,13 @@ reuse:
 	# checkout ignore file
 	git checkout gradlew gradlew.bat gradle/* CHANGELOG.md
 
-# generate changlog
+# generate changelog
 cliff:
-	git-cliff -o CHANGELOG.md
+	git-cliff -o CHANGELOG.md $(if $(TAG),--tag $(TAG))
+
+# create the release changelog commit and tag
+tag:
+	./script/tag.sh
 
 release: patch-apply
 	$(GRADLEW) :app:assembleRelease
