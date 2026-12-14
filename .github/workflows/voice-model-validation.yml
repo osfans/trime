@@ -54,6 +54,18 @@ jobs:
             test -s "$D/$f"
           done
 
+      - name: Download FireRedASR2 CTC INT8 comparison model
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fL --retry 4 --retry-delay 2 \
+            -o /tmp/fire-red-asr2.tar.bz2 \
+            https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-fire-red-asr2-ctc-zh_en-int8-2026-02-25.tar.bz2
+          mkdir -p /tmp/voice-models/fire-red
+          tar -xjf /tmp/fire-red-asr2.tar.bz2 -C /tmp/voice-models/fire-red
+          test -s /tmp/voice-models/fire-red/sherpa-onnx-fire-red-asr2-ctc-zh_en-int8-2026-02-25/model.int8.onnx
+          test -s /tmp/voice-models/fire-red/sherpa-onnx-fire-red-asr2-ctc-zh_en-int8-2026-02-25/tokens.txt
+
       - name: Download Silero VAD model
         run: |
           curl -fL --retry 4 --retry-delay 2 \
@@ -69,6 +81,8 @@ jobs:
             --para-encoder /tmp/voice-models/paraformer/encoder.int8.onnx \
             --para-decoder /tmp/voice-models/paraformer/decoder.int8.onnx \
             --para-tokens /tmp/voice-models/paraformer/tokens.txt \
+            --fire-red-model /tmp/voice-models/fire-red/sherpa-onnx-fire-red-asr2-ctc-zh_en-int8-2026-02-25/model.int8.onnx \
+            --fire-red-tokens /tmp/voice-models/fire-red/sherpa-onnx-fire-red-asr2-ctc-zh_en-int8-2026-02-25/tokens.txt \
             --wav-dir /tmp/voice-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/test_wavs \
             --output reports/voice-model-benchmark.md \
             --repeats 2
