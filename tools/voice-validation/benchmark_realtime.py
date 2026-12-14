@@ -42,6 +42,18 @@ def error_rate(name, text):
     return metric, edit_distance(truth, hyp) / max(1, len(truth))
 
 
+def join_segments(parts):
+    result = ""
+    for part in parts:
+        part = part.strip()
+        if not part:
+            continue
+        if result and result[-1].isascii() and result[-1].isalnum() and part[0].isascii() and part[0].isalnum():
+            result += " "
+        result += part
+    return result
+
+
 def load_audio(path):
     audio, sr = sf.read(str(path), dtype="float32", always_2d=True)
     if sr != SAMPLE_RATE:
@@ -91,7 +103,8 @@ def simulate_sensevoice(model, tokens, vad_model, audio):
     first_partial_ms = None
     partial_decodes = 0
     decode_seconds = 0.0
-    final_text = ""
+    final_segments = []
+    last_final_ms = None
 
     while True:
         samples = q.get()
@@ -128,7 +141,10 @@ def simulate_sensevoice(model, tokens, vad_model, audio):
             recognizer.decode_stream(stream)
             decode_seconds += time.perf_counter() - t0
             partial_decodes += 1
-            final_text = stream.result.text.strip()
+            segment_text = stream.result.text.strip()
+            if segment_text:
+                final_segments.append(segment_text)
+                last_final_ms = (time.perf_counter() - started_at) * 1000
             buffer = np.array([], dtype=np.float32)
             offset = 0
             speech_started = False
@@ -138,10 +154,10 @@ def simulate_sensevoice(model, tokens, vad_model, audio):
     return {
         "engine": "SenseVoice INT8 + Silero VAD / 2 threads",
         "first_partial_ms": first_partial_ms,
-        "final_ms": elapsed_ms,
+        "final_ms": last_final_ms if last_final_ms is not None else elapsed_ms,
         "decode_calls": partial_decodes,
         "decode_cpu_seconds": decode_seconds,
-        "text": final_text,
+        "text": join_segments(final_segments),
     }
 
 
@@ -158,7 +174,8 @@ def simulate_paraformer(encoder, decoder, tokens, audio):
     stream = recognizer.create_stream()
     q, started_at = paced_queue(audio)
     first_partial_ms = None
-    final_text = ""
+    final_segments = []
+    endpoint_ms = None
     decode_calls = 0
     decode_seconds = 0.0
     while True:
@@ -175,19 +192,23 @@ def simulate_paraformer(encoder, decoder, tokens, audio):
         if text and first_partial_ms is None:
             first_partial_ms = (time.perf_counter() - started_at) * 1000
         if recognizer.is_endpoint(stream):
-            final_text = text
+            if text:
+                final_segments.append(text)
+                endpoint_ms = (time.perf_counter() - started_at) * 1000
             recognizer.reset(stream)
 
     elapsed_ms = (time.perf_counter() - started_at) * 1000
-    if not final_text:
-        final_text = recognizer.get_result(stream).strip()
+    if not final_segments:
+        tail_text = recognizer.get_result(stream).strip()
+        if tail_text:
+            final_segments.append(tail_text)
     return {
         "engine": "Current streaming Paraformer INT8 / 4 threads",
         "first_partial_ms": first_partial_ms,
-        "final_ms": elapsed_ms,
+        "final_ms": endpoint_ms if endpoint_ms is not None else elapsed_ms,
         "decode_calls": decode_calls,
         "decode_cpu_seconds": decode_seconds,
-        "text": final_text,
+        "text": join_segments(final_segments),
     }
 
 
