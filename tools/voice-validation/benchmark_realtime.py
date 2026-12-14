@@ -48,8 +48,9 @@ def join_segments(parts):
         part = part.strip()
         if not part:
             continue
-        if result and result[-1].isascii() and result[-1].isalnum() and part[0].isascii() and part[0].isalnum():
-            result += " "
+        if result and result[-1].isascii() and part[0].isascii():
+            if (result[-1].isalnum() and part[0].isalnum()) or (result[-1] in ".?!;:" and part[0].isalnum()):
+                result += " "
         result += part
     return result
 
@@ -80,7 +81,7 @@ def paced_queue(audio):
     return q, started_at
 
 
-def simulate_sensevoice(model, tokens, vad_model, audio):
+def simulate_sensevoice(model, tokens, vad_model, audio, min_silence):
     recognizer = sherpa_onnx.OfflineRecognizer.from_sense_voice(
         model=str(model), tokens=str(tokens), num_threads=2,
         sample_rate=SAMPLE_RATE, language="auto", use_itn=True, debug=False,
@@ -88,7 +89,7 @@ def simulate_sensevoice(model, tokens, vad_model, audio):
     vad_config = sherpa_onnx.VadModelConfig()
     vad_config.silero_vad.model = str(vad_model)
     vad_config.silero_vad.threshold = 0.5
-    vad_config.silero_vad.min_silence_duration = 0.1
+    vad_config.silero_vad.min_silence_duration = min_silence
     vad_config.silero_vad.min_speech_duration = 0.25
     vad_config.silero_vad.max_speech_duration = 8
     vad_config.sample_rate = SAMPLE_RATE
@@ -152,7 +153,7 @@ def simulate_sensevoice(model, tokens, vad_model, audio):
 
     elapsed_ms = (time.perf_counter() - started_at) * 1000
     return {
-        "engine": "SenseVoice INT8 + Silero VAD / 2 threads",
+        "engine": f"SenseVoice INT8 + Silero VAD {min_silence:.2f}s / 2 threads",
         "first_partial_ms": first_partial_ms,
         "final_ms": last_final_ms if last_final_ms is not None else elapsed_ms,
         "decode_calls": partial_decodes,
@@ -227,13 +228,19 @@ def main():
     results = []
     for name in ("zh.wav", "en.wav"):
         audio = load_audio(args.wav_dir / name)
-        for result in (
-            simulate_sensevoice(args.sense_model, args.sense_tokens, args.vad_model, audio),
-            simulate_paraformer(args.para_encoder, args.para_decoder, args.para_tokens, audio),
-        ):
+        for min_silence in (0.10, 0.25, 0.40):
+            result = simulate_sensevoice(
+                args.sense_model, args.sense_tokens, args.vad_model, audio, min_silence
+            )
             metric, rate = error_rate(name, result["text"])
             result.update({"wav": name, "metric": metric, "error_rate": rate})
             results.append(result)
+        result = simulate_paraformer(
+            args.para_encoder, args.para_decoder, args.para_tokens, audio
+        )
+        metric, rate = error_rate(name, result["text"])
+        result.update({"wav": name, "metric": metric, "error_rate": rate})
+        results.append(result)
 
     lines = [
         "# Real-time paced ASR simulation", "",
