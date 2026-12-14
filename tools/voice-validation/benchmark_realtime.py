@@ -297,12 +297,14 @@ def main():
         metric, rate = error_rate(name, result["text"])
         result.update({"wav": name, "metric": metric, "error_rate": rate})
         results.append(result)
-        result = simulate_zipformer_ctc(
-            args.zipformer_model, args.zipformer_tokens, audio
-        )
-        metric, rate = error_rate(name, result["text"])
-        result.update({"wav": name, "metric": metric, "error_rate": rate})
-        results.append(result)
+        # The Sherpa Zipformer Small CTC package is Mandarin-only; do not score it on English.
+        if name == "zh.wav":
+            result = simulate_zipformer_ctc(
+                args.zipformer_model, args.zipformer_tokens, audio
+            )
+            metric, rate = error_rate(name, result["text"])
+            result.update({"wav": name, "metric": metric, "error_rate": rate})
+            results.append(result)
 
     lines = [
         "# Real-time paced ASR simulation", "",
