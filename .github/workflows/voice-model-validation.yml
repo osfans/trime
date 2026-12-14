@@ -1,0 +1,76 @@
+name: Isolated Voice Model Validation
+
+on:
+  push:
+    branches:
+      - work/upstream-sync-2026-12-14
+    paths:
+      - "tools/voice-validation/**"
+      - ".github/workflows/voice-model-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install sherpa-onnx runtime
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "sherpa-onnx==1.13.8" soundfile numpy
+
+      - name: Download official SenseVoiceSmall INT8 model and reference clips
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/voice-models
+          curl -fL --retry 4 --retry-delay 2 \
+            -o /tmp/sensevoice.tar.bz2 \
+            https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2
+          tar -xjf /tmp/sensevoice.tar.bz2 -C /tmp/voice-models
+          test -s /tmp/voice-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/model.int8.onnx
+          test -s /tmp/voice-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/tokens.txt
+
+      - name: Download Trime's current Paraformer INT8 baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          D=/tmp/voice-models/paraformer
+          mkdir -p "$D"
+          BASE=https://huggingface.co/csukuangfj/sherpa-onnx-streaming-paraformer-bilingual-zh-en/resolve/main
+          for f in encoder.int8.onnx decoder.int8.onnx tokens.txt; do
+            curl -fL --retry 4 --retry-delay 2 -o "$D/$f" "$BASE/$f"
+            test -s "$D/$f"
+          done
+
+      - name: Run same-audio benchmark
+        run: |
+          python tools/voice-validation/benchmark_models.py \
+            --sense-model /tmp/voice-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/model.int8.onnx \
+            --sense-tokens /tmp/voice-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/tokens.txt \
+            --para-encoder /tmp/voice-models/paraformer/encoder.int8.onnx \
+            --para-decoder /tmp/voice-models/paraformer/decoder.int8.onnx \
+            --para-tokens /tmp/voice-models/paraformer/tokens.txt \
+            --wav-dir /tmp/voice-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/test_wavs \
+            --output reports/voice-model-benchmark.md \
+            --repeats 2
+
+      - name: Upload benchmark report
+        uses: actions/upload-artifact@v4
+        with:
+          name: isolated-voice-model-benchmark
+          path: reports/voice-model-benchmark.md
+          if-no-files-found: error
+          retention-days: 30
