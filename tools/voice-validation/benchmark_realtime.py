@@ -433,6 +433,74 @@ def simulate_pkufool_transducer(encoder, decoder, joiner, tokens, vocab, audio, 
 
 
 
+
+def simulate_official_small_bilingual_zipformer(encoder, decoder, joiner, tokens, audio):
+    started_init = time.perf_counter()
+    recognizer = sherpa_onnx.OnlineRecognizer.from_transducer(
+        tokens=str(tokens),
+        encoder=str(encoder),
+        decoder=str(decoder),
+        joiner=str(joiner),
+        num_threads=2,
+        sample_rate=SAMPLE_RATE,
+        feature_dim=80,
+        enable_endpoint_detection=True,
+        rule1_min_trailing_silence=1.8,
+        rule2_min_trailing_silence=0.7,
+        rule3_min_utterance_length=20.0,
+        decoding_method="greedy_search",
+        provider="cpu",
+    )
+    init_seconds = time.perf_counter() - started_init
+    stream = recognizer.create_stream()
+    q, started_at = paced_queue(audio)
+    first_partial_ms = None
+    final_segments = []
+    endpoint_ms = None
+    decode_calls = 0
+    decode_seconds = 0.0
+
+    while True:
+        samples = q.get()
+        if samples is None:
+            break
+        stream.accept_waveform(SAMPLE_RATE, samples)
+        while recognizer.is_ready(stream):
+            t0 = time.perf_counter()
+            recognizer.decode_stream(stream)
+            decode_seconds += time.perf_counter() - t0
+            decode_calls += 1
+        text = recognizer.get_result(stream).strip()
+        if text and first_partial_ms is None:
+            first_partial_ms = (time.perf_counter() - started_at) * 1000
+        if recognizer.is_endpoint(stream):
+            if text:
+                final_segments.append(text)
+                endpoint_ms = (time.perf_counter() - started_at) * 1000
+            recognizer.reset(stream)
+
+    stream.input_finished()
+    while recognizer.is_ready(stream):
+        t0 = time.perf_counter()
+        recognizer.decode_stream(stream)
+        decode_seconds += time.perf_counter() - t0
+        decode_calls += 1
+    tail_text = recognizer.get_result(stream).strip()
+    if tail_text:
+        final_segments.append(tail_text)
+
+    elapsed_ms = (time.perf_counter() - started_at) * 1000
+    return {
+        "engine": f"Sherpa Small Bilingual Zipformer INT8 / 2 threads (init {init_seconds:.2f}s)",
+        "first_partial_ms": first_partial_ms,
+        "final_ms": endpoint_ms if endpoint_ms is not None else elapsed_ms,
+        "decode_calls": decode_calls,
+        "decode_elapsed_seconds": decode_seconds,
+        "text": join_segments(final_segments),
+    }
+
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--sense-model", type=Path, required=True)
@@ -448,6 +516,7 @@ def main():
     p.add_argument("--pkufool-encoder", type=Path, required=True)
     p.add_argument("--pkufool-decoder", type=Path, required=True)
     p.add_argument("--pkufool-joiner", type=Path, required=True)
+    p.add_argument("--small-bilingual-dir", type=Path, required=True)
     p.add_argument("--vad-model", type=Path, required=True)
     p.add_argument("--wav-dir", type=Path, required=True)
     p.add_argument("--output", type=Path, required=True)
@@ -483,6 +552,17 @@ def main():
             metric, rate = error_rate(name, result["text"])
             result.update({"wav": name, "metric": metric, "error_rate": rate})
             results.append(result)
+        legacy_dir = args.small_bilingual_dir
+        result = simulate_official_small_bilingual_zipformer(
+            legacy_dir / "encoder-epoch-99-avg-1.int8.onnx",
+            legacy_dir / "decoder-epoch-99-avg-1.onnx",
+            legacy_dir / "joiner-epoch-99-avg-1.int8.onnx",
+            legacy_dir / "tokens.txt",
+            audio,
+        )
+        metric, rate = error_rate(name, result["text"])
+        result.update({"wav": name, "metric": metric, "error_rate": rate})
+        results.append(result)
         # The Sherpa Zipformer Small CTC package is Mandarin-only; do not score it on English.
         if name == "zh.wav":
             result = simulate_zipformer_ctc(
