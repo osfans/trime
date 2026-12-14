@@ -179,7 +179,6 @@ def main():
         "- Candidate: Sherpa SenseVoiceSmall INT8 (auto language, ITN)",
 
         "- Baseline: Trime's current streaming bilingual Paraformer INT8, 4 threads",
-        "- FireRedASR2 is run on the exact same SenseVoice zh.wav and en.wav audio; no FireRed-specific reference transcript is assumed, so its error metric is n/a.",
 
         "- Audio: official Sherpa model-package test clips, 16 kHz mono",
         "- CER/WER references for zh.wav and en.wav are taken from Sherpa's published 2024-07-17 sample output.",
