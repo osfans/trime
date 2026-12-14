@@ -3,13 +3,15 @@
 
 This intentionally does not import Android/Trime code and does not modify the IME.
 It measures model initialization, cold first decode, warm repeated decode latency
-and RTF on identical official Sherpa sample WAVs. This is a smoke/performance
-comparison, not a claim about real-world Chinese dictation accuracy or Android.
+and RTF on identical official Sherpa sample WAVs. It computes CER/WER only for
+the two clips with reference output published by Sherpa. This is not an Android
+benchmark or a claim about real-world dictation accuracy.
 """
 from __future__ import annotations
 
 import argparse
 import gc
+import re
 import statistics
 import time
 from pathlib import Path
@@ -17,6 +19,44 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 import sherpa_onnx
+
+
+REFERENCES = {
+    "zh.wav": ("CER", "开放时间早上9点至下午5点。"),
+    "en.wav": ("WER", "The tribal chieftain called for the boy and presented him with 50 pieces of gold."),
+}
+
+
+def edit_distance(a: list[str], b: list[str]) -> int:
+    previous = list(range(len(b) + 1))
+    for i, left in enumerate(a, 1):
+        current = [i]
+        for j, right in enumerate(b, 1):
+            current.append(min(
+                current[-1] + 1,
+                previous[j] + 1,
+                previous[j - 1] + (left != right),
+            ))
+        previous = current
+    return previous[-1]
+
+
+def score(wav_name: str, text: str):
+    ref = REFERENCES.get(wav_name)
+    if not ref:
+        return "n/a", None
+    metric, expected = ref
+    if metric == "CER":
+        normalize = lambda s: re.sub(r"[^\w]", "", s, flags=re.UNICODE).replace("_", "")
+        hyp = list(normalize(text))
+        truth = list(normalize(expected))
+    else:
+        normalize = lambda s: re.findall(r"[a-z]+|\d+", s.lower())
+        hyp = normalize(text)
+        truth = normalize(expected)
+    if not truth:
+        return metric, None
+    return metric, edit_distance(truth, hyp) / len(truth)
 
 
 def load_audio(path: Path) -> tuple[np.ndarray, int]:
@@ -67,7 +107,7 @@ def paraformer_runner(encoder: Path, decoder: Path, tokens: Path, threads: int):
     return recognizer, init_seconds, decode
 
 
-def benchmark(label, init_seconds, decode, audio, sample_rate, repeats):
+def benchmark(label, wav_name, init_seconds, decode, audio, sample_rate, repeats):
     duration = len(audio) / sample_rate
     started = time.perf_counter()
     first_text = decode(audio, sample_rate)
@@ -79,6 +119,8 @@ def benchmark(label, init_seconds, decode, audio, sample_rate, repeats):
         texts.append(decode(audio, sample_rate))
         warm_times.append(time.perf_counter() - started)
     warm_p50 = statistics.median(warm_times) if warm_times else first_decode_seconds
+    final_text = texts[-1]
+    metric, error_rate = score(wav_name, final_text)
     return {
         "label": label,
         "audio_seconds": duration,
@@ -86,8 +128,10 @@ def benchmark(label, init_seconds, decode, audio, sample_rate, repeats):
         "first_decode_seconds": first_decode_seconds,
         "warm_p50_seconds": warm_p50,
         "warm_rtf": warm_p50 / duration,
-        "text": texts[-1],
+        "text": final_text,
         "stable_text": len(set(texts)) == 1,
+        "metric": metric,
+        "error_rate": error_rate,
     }
 
 
@@ -112,7 +156,7 @@ def main():
             )
             rows.append(benchmark(
                 f"SenseVoice INT8 / {threads} thread(s) / {wav_name}",
-                init_seconds, decode, audio, sample_rate, args.repeats,
+                wav_name, init_seconds, decode, audio, sample_rate, args.repeats,
             ))
             del decode, recognizer
             gc.collect()
@@ -123,7 +167,7 @@ def main():
             )
             rows.append(benchmark(
                 f"Current Paraformer INT8 / 4 threads / {wav_name}",
-                init_seconds, decode, audio, sample_rate, args.repeats,
+                wav_name, init_seconds, decode, audio, sample_rate, args.repeats,
             ))
             del decode, recognizer
             gc.collect()
@@ -135,18 +179,21 @@ def main():
         "- Candidate: Sherpa SenseVoiceSmall INT8, auto language, ITN enabled",
         "- Baseline: Trime's current streaming bilingual Paraformer INT8, 4 threads",
         "- Audio: official Sherpa model-package test clips, 16 kHz mono",
+        "- CER/WER references for zh.wav and en.wav are taken from Sherpa's published 2024-07-17 sample output.",
         "- Warm RTF = median warm decode time / clip duration; lower is faster.",
         "- Model initialization and first decode are reported separately.",
         "- This report does not establish real-world accuracy or phone performance.",
         "",
-        "| Test | Audio (s) | Init (s) | First decode (s) | Warm p50 (s) | Warm RTF | Stable output |",
-        "|---|---:|---:|---:|---:|---:|:---:|",
+        "| Test | Audio (s) | Init (s) | First decode (s) | Warm p50 (s) | Warm RTF | Error metric | Stable output |",
+        "|---|---:|---:|---:|---:|---:|---:|:---:|",
     ]
     for row in rows:
+        err = "n/a" if row["error_rate"] is None else f"{row['error_rate']:.3f}"
+        metric = row["metric"] if row["error_rate"] is not None else "n/a"
         lines.append(
             f"| {row['label']} | {row['audio_seconds']:.2f} | {row['init_seconds']:.3f} | "
             f"{row['first_decode_seconds']:.3f} | {row['warm_p50_seconds']:.3f} | "
-            f"{row['warm_rtf']:.3f} | {'yes' if row['stable_text'] else 'NO'} |"
+            f"{row['warm_rtf']:.3f} | {metric} {err} | {'yes' if row['stable_text'] else 'NO'} |"
         )
     lines += ["", "## Recognized text", ""]
     for row in rows:
