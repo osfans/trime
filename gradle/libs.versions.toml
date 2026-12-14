@@ -1,24 +1,24 @@
 [versions]
-androidGradlePlugin = "9.4.1"
-kotlin = "2.3.21"
-ksp = "2.3.12"
+androidGradlePlugin = "9.5.3"
+kotlin = "2.5.0"
+ksp = "2.3.16"
 navigation = "2.10.2"
 room = "2.8.5"
 splitties = "3.0.0"
-aboutlibraries = "14.2.1"
-kotest = "6.2.6"
+aboutlibraries = "15.3.0"
+kotest = "6.2.7"
 iconics = "5.6.0"
 
 [libraries]
 android-gradlePlugin = { group = "com.android.tools.build", name = "gradle", version.ref = "androidGradlePlugin" }
 kotlin-gradlePlugin = { group = "org.jetbrains.kotlin", name = "kotlin-gradle-plugin", version.ref = "kotlin" }
 kotlinx-coroutines = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version = "1.11.0" }
-kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version = "1.11.0" }
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version = "1.13.0" }
 androidx-activity = { module = "androidx.activity:activity-ktx", version = "1.13.0" }
 androidx-appcompat = { module = "androidx.appcompat:appcompat", version = "1.8.0" }
 androidx-autofill = { module = "androidx.autofill:autofill", version ="1.3.0"}
 androidx-constraintlayout = { module = "androidx.constraintlayout:constraintlayout", version = "2.2.2" }
-androidx-core = { module = "androidx.core:core", version = "1.19.1" }
+androidx-core = { module = "androidx.core:core", version = "1.20.0" }
 androidx-navigation-fragment = { module = "androidx.navigation:navigation-fragment-ktx", version.ref = "navigation" }
 androidx-navigation-ui = { module = "androidx.navigation:navigation-ui-ktx", version.ref = "navigation" }
 androidx-paging-runtime-ktx = { group = "androidx.paging", name = "paging-runtime-ktx", version = "3.5.3" }
@@ -31,7 +31,7 @@ androidx-room-paging = { module = "androidx.room:room-paging", version.ref = "ro
 androidx-viewpager2 = { module = "androidx.viewpager2:viewpager2", version = "1.1.0" }
 androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version = "2.12.0" }
 flexbox = { module = "com.google.android.flexbox:flexbox", version = "3.0.0" }
-bravh = { module = "io.github.cymchad:BaseRecyclerViewAdapterHelper4", version = "4.4.1" }
+bravh = { module = "io.github.cymchad:BaseRecyclerViewAdapterHelper4", version = "4.4.2" }
 timber = { module = "com.jakewharton.timber:timber", version = "5.0.1" }
 xxpermissions = { module = "com.github.getActivity:XXPermissions", version = "28.3" }
 iconics-core = { module = "com.mikepenz:iconics-core", version.ref = "iconics" }
@@ -48,7 +48,7 @@ splitties-views-dsl-recyclerview = { module = "com.louiscad.splitties:splitties-
 splitties-views-recyclerview = { module = "com.louiscad.splitties:splitties-views-recyclerview", version.ref = "splitties" }
 aboutlibraries-core = { module = "com.mikepenz:aboutlibraries-core", version.ref = "aboutlibraries" }
 junit = { module = "junit:junit", version = "4.13.2" }
-kotlinpoet-ksp = { module = "com.squareup:kotlinpoet-ksp", version = "2.3.0" }
+kotlinpoet-ksp = { module = "com.squareup:kotlinpoet-ksp", version = "2.5.0" }
 ksp = { module = "com.google.devtools.ksp:symbol-processing-api", version.ref = "ksp" }
 kotest-runner-junit5 = { module = "io.kotest:kotest-runner-junit5", version.ref = "kotest" }
 kotest-assertions-core = { module = "io.kotest:kotest-assertions-core", version.ref = "kotest" }
@@ -61,4 +61,4 @@ kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", versi
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 aboutlibraries = { id = "com.mikepenz.aboutlibraries.plugin.android", version.ref = "aboutlibraries" }
 kotlin-parcelize = { id = "org.jetbrains.kotlin.plugin.parcelize", version.ref = "kotlin" }
-spotless = { id = "com.diffplug.spotless", version = "8.10.4" }
+spotless = { id = "com.diffplug.spotless", version = "8.12.0" }
