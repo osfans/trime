@@ -99,6 +99,20 @@ jobs:
           test "$(stat -c%s "$D/data/zh-en-yue-11661.vocab")" -gt 50000
           ls -lh "$D" "$D/data"
 
+      - name: Download PKUFool small streaming Transducer FP16 components
+        shell: bash
+        run: |
+          set -euo pipefail
+          D=/tmp/voice-models/pkufool-zipformer-small
+          BASE=https://huggingface.co/pkufool/zipformer-small-streaming/resolve/main
+          for f in \
+            encoder-chunk-16-left-64.fp16.onnx \
+            decoder-chunk-16-left-64.onnx \
+            joiner-chunk-16-left-64.fp16.onnx; do
+            curl -fL --retry 4 --retry-delay 2 -o "$D/$f" "$BASE/$f"
+            test -s "$D/$f"
+          done
+          ls -lh "$D"/*.onnx
       - name: Download Silero VAD model
         run: |
           curl -fL --retry 4 --retry-delay 2 \
@@ -131,6 +145,9 @@ jobs:
             --pkufool-ctc-model /tmp/voice-models/pkufool-zipformer-small/ctc-chunk-16-left-64.int8.onnx \
             --pkufool-tokens /tmp/voice-models/pkufool-zipformer-small/data/tokens.txt \
             --pkufool-vocab /tmp/voice-models/pkufool-zipformer-small/data/zh-en-yue-11661.vocab \
+            --pkufool-encoder /tmp/voice-models/pkufool-zipformer-small/encoder-chunk-16-left-64.fp16.onnx \
+            --pkufool-decoder /tmp/voice-models/pkufool-zipformer-small/decoder-chunk-16-left-64.onnx \
+            --pkufool-joiner /tmp/voice-models/pkufool-zipformer-small/joiner-chunk-16-left-64.fp16.onnx \
             --vad-model /tmp/voice-models/silero_vad.onnx \
             --wav-dir /tmp/voice-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/test_wavs \
             --output reports/voice-realtime-simulation.md
