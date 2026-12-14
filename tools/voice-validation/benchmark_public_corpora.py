@@ -248,6 +248,58 @@ def build_engines(args):
         "SenseVoiceSmall INT8 + ITN (2T)", build_sense,
         transcribe_sensevoice, {"AISHELL-1", "ASCEND-mixed", "ASCEND-en"},
     ))
+
+    # Gated VoxNexus INT8 exports are optional. Chinese and English are
+    # separate models; the zh model is also tested on the code-switch split.
+    if args.voxnexus_zh_dir and args.voxnexus_zh_dir.is_dir():
+        zh_dir = args.voxnexus_zh_dir
+
+        def build_voxnexus_zh():
+            return sherpa_onnx.OnlineRecognizer.from_transducer(
+                tokens=str(zh_dir / "tokens.txt"),
+                encoder=str(zh_dir / "encoder.onnx"),
+                decoder=str(zh_dir / "decoder.onnx"),
+                joiner=str(zh_dir / "joiner.onnx"),
+                num_threads=2,
+                sample_rate=SAMPLE_RATE,
+                feature_dim=80,
+                decoding_method="modified_beam_search",
+                max_active_paths=4,
+                blank_penalty=0.6,
+                model_type="zipformer2",
+                provider="cpu",
+            )
+
+        engines.append((
+            "VoxNexus zh-28M INT8 (2T)", build_voxnexus_zh,
+            lambda r, a: transcribe_online(r, a, 1.5),
+            {"AISHELL-1", "ASCEND-mixed"},
+        ))
+
+    if args.voxnexus_en_dir and args.voxnexus_en_dir.is_dir():
+        en_dir = args.voxnexus_en_dir
+
+        def build_voxnexus_en():
+            return sherpa_onnx.OnlineRecognizer.from_transducer(
+                tokens=str(en_dir / "tokens.txt"),
+                encoder=str(en_dir / "encoder.onnx"),
+                decoder=str(en_dir / "decoder.onnx"),
+                joiner=str(en_dir / "joiner.onnx"),
+                num_threads=2,
+                sample_rate=SAMPLE_RATE,
+                feature_dim=80,
+                decoding_method="modified_beam_search",
+                max_active_paths=4,
+                blank_penalty=0.0,
+                model_type="zipformer2",
+                provider="cpu",
+            )
+
+        engines.append((
+            "VoxNexus en-24M INT8 (2T)", build_voxnexus_en,
+            lambda r, a: transcribe_online(r, a, 1.5),
+            {"ASCEND-en"},
+        ))
     return engines
 
 
@@ -266,6 +318,8 @@ def main():
     p.add_argument("--zipformer-tokens", type=Path, required=True)
     p.add_argument("--sense-model", type=Path, required=True)
     p.add_argument("--sense-tokens", type=Path, required=True)
+    p.add_argument("--voxnexus-zh-dir", type=Path, default=None)
+    p.add_argument("--voxnexus-en-dir", type=Path, default=None)
     p.add_argument("--aishell-count", type=int, default=120)
     p.add_argument("--ascend-mixed-count", type=int, default=100)
     p.add_argument("--ascend-en-count", type=int, default=60)
@@ -303,6 +357,7 @@ def main():
         "- Chinese CER and code-switch CER remove whitespace/punctuation and normalize basic Chinese number glyphs. English WER lowercases, strips punctuation and normalizes common number words.",
         "- Streaming models receive complete utterances plus tail silence for throughput/accuracy screening. Timings below are model inference wall-time, not real-time first-partial latency.",
         "- These CPU results do not establish Android performance.",
+        "- VoxNexus is tested as two distinct engines: zh-28M on AISHELL-1 and ASCEND-mixed; en-24M on ASCEND-en. If its gated model files are unavailable, those rows are omitted.",
         "",
         "| Corpus | Loaded clips | Audio hours |",
         "|---|---:|---:|",
