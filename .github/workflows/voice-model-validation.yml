@@ -113,6 +113,20 @@ jobs:
             test -s "$D/$f"
           done
           ls -lh "$D"/*.onnx
+      - name: Download official small bilingual Sherpa Zipformer INT8 model
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE=/tmp/sherpa-small-bilingual.tar.bz2
+          curl -fL --retry 4 --retry-delay 2 -o "$ARCHIVE" \
+            https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-small-bilingual-zh-en-2023-02-16.tar.bz2
+          tar -xjf "$ARCHIVE" -C /tmp/voice-models
+          D=/tmp/voice-models/sherpa-onnx-streaming-zipformer-small-bilingual-zh-en-2023-02-16
+          for f in encoder-epoch-99-avg-1.int8.onnx decoder-epoch-99-avg-1.onnx joiner-epoch-99-avg-1.int8.onnx tokens.txt; do
+            test -s "$D/$f"
+          done
+          ls -lh "$D"/encoder-epoch-99-avg-1.int8.onnx "$D"/decoder-epoch-99-avg-1.onnx "$D"/joiner-epoch-99-avg-1.int8.onnx "$D"/tokens.txt
+
       - name: Download Silero VAD model
         run: |
           curl -fL --retry 4 --retry-delay 2 \
@@ -148,6 +162,7 @@ jobs:
             --pkufool-encoder /tmp/voice-models/pkufool-zipformer-small/encoder-chunk-16-left-64.fp16.onnx \
             --pkufool-decoder /tmp/voice-models/pkufool-zipformer-small/decoder-chunk-16-left-64.onnx \
             --pkufool-joiner /tmp/voice-models/pkufool-zipformer-small/joiner-chunk-16-left-64.fp16.onnx \
+            --small-bilingual-dir /tmp/voice-models/sherpa-onnx-streaming-zipformer-small-bilingual-zh-en-2023-02-16 \
             --vad-model /tmp/voice-models/silero_vad.onnx \
             --wav-dir /tmp/voice-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/test_wavs \
             --output reports/voice-realtime-simulation.md
