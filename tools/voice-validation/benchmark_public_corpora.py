@@ -251,7 +251,7 @@ def build_engines(args):
 
     # Gated VoxNexus INT8 exports are optional. Chinese and English are
     # separate models; the zh model is also tested on the code-switch split.
-    if args.voxnexus_zh_dir and args.voxnexus_zh_dir.is_dir():
+    if args.voxnexus_zh_dir and all((args.voxnexus_zh_dir / name).is_file() for name in ("tokens.txt", "encoder.onnx", "decoder.onnx", "joiner.onnx")):
         zh_dir = args.voxnexus_zh_dir
 
         def build_voxnexus_zh():
@@ -276,7 +276,7 @@ def build_engines(args):
             {"AISHELL-1", "ASCEND-mixed"},
         ))
 
-    if args.voxnexus_en_dir and args.voxnexus_en_dir.is_dir():
+    if args.voxnexus_en_dir and all((args.voxnexus_en_dir / name).is_file() for name in ("tokens.txt", "encoder.onnx", "decoder.onnx", "joiner.onnx")):
         en_dir = args.voxnexus_en_dir
 
         def build_voxnexus_en():
