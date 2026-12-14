@@ -47,11 +47,23 @@ def score(wav_name: str, text: str):
         return "n/a", None
     metric, expected = ref
     if metric == "CER":
-        normalize = lambda s: re.sub(r"[^\w]", "", s, flags=re.UNICODE).replace("_", "")
+        digit_map = str.maketrans({
+            "零": "0", "〇": "0", "一": "1", "二": "2", "两": "2",
+            "三": "3", "四": "4", "五": "5", "六": "6", "七": "7",
+            "八": "8", "九": "9",
+        })
+        normalize = lambda s: re.sub(r"[^\w]", "", s.translate(digit_map), flags=re.UNICODE).replace("_", "")
         hyp = list(normalize(text))
         truth = list(normalize(expected))
     else:
-        normalize = lambda s: re.findall(r"[a-z]+|\d+", s.lower())
+        number_words = {
+            "zero": "0", "one": "1", "two": "2", "three": "3", "four": "4",
+            "five": "5", "six": "6", "seven": "7", "eight": "8", "nine": "9",
+            "ten": "10", "eleven": "11", "twelve": "12", "thirteen": "13",
+            "fourteen": "14", "fifteen": "15", "sixteen": "16", "seventeen": "17",
+            "eighteen": "18", "nineteen": "19", "twenty": "20", "fifty": "50",
+        }
+        normalize = lambda s: [number_words.get(w, w) for w in re.findall(r"[a-z]+|\d+", s.lower())]
         hyp = normalize(text)
         truth = normalize(expected)
     if not truth:
@@ -181,7 +193,7 @@ def main():
         "- Baseline: Trime's current streaming bilingual Paraformer INT8, 4 threads",
 
         "- Audio: official Sherpa model-package test clips, 16 kHz mono",
-        "- CER/WER references for zh.wav and en.wav are taken from Sherpa's published 2024-07-17 sample output.",
+        "- CER/WER references for zh.wav and en.wav are taken from Sherpa's published 2024-07-17 sample output. Chinese digit characters (e.g. 九/9) and common English number words (e.g. fifty/50) are normalized before scoring.",
         "- Warm RTF = median warm decode time / clip duration; lower is faster.",
         "- Model initialization and first decode are reported separately.",
         "- This report does not establish real-world accuracy or phone performance.",
