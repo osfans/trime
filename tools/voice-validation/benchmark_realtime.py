@@ -213,6 +213,60 @@ def simulate_paraformer(encoder, decoder, tokens, audio):
     }
 
 
+
+def simulate_zipformer_ctc(model, tokens, audio):
+    recognizer = sherpa_onnx.OnlineRecognizer.from_zipformer2_ctc(
+        tokens=str(tokens), model=str(model), num_threads=2,
+        sample_rate=SAMPLE_RATE, feature_dim=80,
+        enable_endpoint_detection=True,
+        rule1_min_trailing_silence=1.8,
+        rule2_min_trailing_silence=0.7,
+        rule3_min_utterance_length=20.0,
+        decoding_method="greedy_search", provider="cpu",
+    )
+    stream = recognizer.create_stream()
+    q, started_at = paced_queue(audio)
+    first_partial_ms = None
+    final_segments = []
+    endpoint_ms = None
+    decode_calls = 0
+    decode_seconds = 0.0
+    while True:
+        samples = q.get()
+        if samples is None:
+            break
+        stream.accept_waveform(SAMPLE_RATE, samples)
+        while recognizer.is_ready(stream):
+            t0 = time.perf_counter()
+            recognizer.decode_stream(stream)
+            decode_seconds += time.perf_counter() - t0
+            decode_calls += 1
+        result = recognizer.get_result(stream)
+        text = result.text.strip() if hasattr(result, "text") else str(result).strip()
+        if text and first_partial_ms is None:
+            first_partial_ms = (time.perf_counter() - started_at) * 1000
+        if recognizer.is_endpoint(stream):
+            if text:
+                final_segments.append(text)
+                endpoint_ms = (time.perf_counter() - started_at) * 1000
+            recognizer.reset(stream)
+
+    elapsed_ms = (time.perf_counter() - started_at) * 1000
+    if not final_segments:
+        result = recognizer.get_result(stream)
+        tail_text = result.text.strip() if hasattr(result, "text") else str(result).strip()
+        if tail_text:
+            final_segments.append(tail_text)
+    return {
+        "engine": "Streaming Zipformer Small CTC INT8 / 2 threads",
+        "first_partial_ms": first_partial_ms,
+        "final_ms": endpoint_ms if endpoint_ms is not None else elapsed_ms,
+        "decode_calls": decode_calls,
+        "decode_elapsed_seconds": decode_seconds,
+        "text": join_segments(final_segments),
+    }
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--sense-model", type=Path, required=True)
@@ -220,6 +274,8 @@ def main():
     p.add_argument("--para-encoder", type=Path, required=True)
     p.add_argument("--para-decoder", type=Path, required=True)
     p.add_argument("--para-tokens", type=Path, required=True)
+    p.add_argument("--zipformer-model", type=Path, required=True)
+    p.add_argument("--zipformer-tokens", type=Path, required=True)
     p.add_argument("--vad-model", type=Path, required=True)
     p.add_argument("--wav-dir", type=Path, required=True)
     p.add_argument("--output", type=Path, required=True)
@@ -241,13 +297,20 @@ def main():
         metric, rate = error_rate(name, result["text"])
         result.update({"wav": name, "metric": metric, "error_rate": rate})
         results.append(result)
+        result = simulate_zipformer_ctc(
+            args.zipformer_model, args.zipformer_tokens, audio
+        )
+        metric, rate = error_rate(name, result["text"])
+        result.update({"wav": name, "metric": metric, "error_rate": rate})
+        results.append(result)
 
     lines = [
         "# Real-time paced ASR simulation", "",
         "- sherpa-onnx 1.13.8 on GitHub Actions Linux x86_64; not an Android device test.",
         "- 100 ms microphone chunks are delivered in real time by a producer thread.",
         "- SenseVoice uses the official Sherpa simulated-streaming pattern: Silero VAD plus repeated offline decoding of the growing utterance every 200 ms, then a final VAD segment decode.",
-        "- Paraformer uses the current Trime online recognizer with 100 ms chunks and the fork's endpoint silence settings.",
+        "- Paraformer uses the current Trime online recognizer with 100 ms chunks and the fork's endpoint silence settings.
+- Zipformer Small CTC uses its native online recognizer with 100 ms chunks and matching endpoint silence settings.",
         "- 1.5 seconds of trailing silence is appended to allow endpoint finalization.",
         "- First partial and final times are measured from the beginning of the clip; accumulated decode elapsed time is wall-clock inference time, not process CPU time.",
         "",
