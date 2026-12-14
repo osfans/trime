@@ -189,7 +189,7 @@ def simulate_paraformer(encoder, decoder, tokens, audio):
             recognizer.decode_stream(stream)
             decode_seconds += time.perf_counter() - t0
             decode_calls += 1
-        text = recognizer.get_result(stream).strip()
+        text = recognizer.get_result(stream).text.strip()
         if text and first_partial_ms is None:
             first_partial_ms = (time.perf_counter() - started_at) * 1000
         if recognizer.is_endpoint(stream):
@@ -200,7 +200,7 @@ def simulate_paraformer(encoder, decoder, tokens, audio):
 
     elapsed_ms = (time.perf_counter() - started_at) * 1000
     if not final_segments:
-        tail_text = recognizer.get_result(stream).strip()
+        tail_text = recognizer.get_result(stream).text.strip()
         if tail_text:
             final_segments.append(tail_text)
     return {
