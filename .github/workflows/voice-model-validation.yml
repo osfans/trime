@@ -81,6 +81,21 @@ jobs:
             --token "$HF_TOKEN" --local-dir "$D"
           (cd "$D/int8" && sha256sum -c SHA256SUMS)
 
+      - name: Download bilingual PKUFool Zipformer Small streaming CTC INT8 model
+        shell: bash
+        run: |
+          set -euo pipefail
+          D=/tmp/voice-models/pkufool-zipformer-small
+          mkdir -p "$D/data"
+          BASE=https://huggingface.co/pkufool/zipformer-small-streaming/resolve/main
+          curl -fL --retry 4 --retry-delay 2 -o "$D/ctc-chunk-16-left-64.int8.onnx" "$BASE/ctc-chunk-16-left-64.int8.onnx"
+          curl -fL --retry 4 --retry-delay 2 -o "$D/data/tokens.txt" "$BASE/data/tokens.txt"
+          curl -fL --retry 4 --retry-delay 2 -o "$D/data/zh-en-8776.vocab" "$BASE/data/zh-en-8776.vocab"
+          test -s "$D/ctc-chunk-16-left-64.int8.onnx"
+          test -s "$D/data/tokens.txt"
+          test -s "$D/data/zh-en-8776.vocab"
+          ls -lh "$D" "$D/data"
+
       - name: Download Silero VAD model
         run: |
           curl -fL --retry 4 --retry-delay 2 \
@@ -110,6 +125,9 @@ jobs:
             --para-tokens /tmp/voice-models/paraformer/tokens.txt \
             --zipformer-model /tmp/voice-models/zipformer-small/sherpa-onnx-streaming-zipformer-small-ctc-zh-int8-2025-04-01/model.int8.onnx \
             --zipformer-tokens /tmp/voice-models/zipformer-small/sherpa-onnx-streaming-zipformer-small-ctc-zh-int8-2025-04-01/tokens.txt \
+            --pkufool-ctc-model /tmp/voice-models/pkufool-zipformer-small/ctc-chunk-16-left-64.int8.onnx \
+            --pkufool-tokens /tmp/voice-models/pkufool-zipformer-small/data/tokens.txt \
+            --pkufool-vocab /tmp/voice-models/pkufool-zipformer-small/data/zh-en-8776.vocab \
             --vad-model /tmp/voice-models/silero_vad.onnx \
             --wav-dir /tmp/voice-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/test_wavs \
             --output reports/voice-realtime-simulation.md
