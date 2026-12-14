@@ -309,8 +309,8 @@ def main():
         "- sherpa-onnx 1.13.8 on GitHub Actions Linux x86_64; not an Android device test.",
         "- 100 ms microphone chunks are delivered in real time by a producer thread.",
         "- SenseVoice uses the official Sherpa simulated-streaming pattern: Silero VAD plus repeated offline decoding of the growing utterance every 200 ms, then a final VAD segment decode.",
-        "- Paraformer uses the current Trime online recognizer with 100 ms chunks and the fork's endpoint silence settings.
-- Zipformer Small CTC uses its native online recognizer with 100 ms chunks and matching endpoint silence settings.",
+        "- Paraformer uses the current Trime online recognizer with 100 ms chunks and the fork's endpoint silence settings.",
+        "- Zipformer Small CTC uses its native online recognizer with 100 ms chunks and matching endpoint silence settings.",
         "- 1.5 seconds of trailing silence is appended to allow endpoint finalization.",
         "- First partial and final times are measured from the beginning of the clip; accumulated decode elapsed time is wall-clock inference time, not process CPU time.",
         "",
