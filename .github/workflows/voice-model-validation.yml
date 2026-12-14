@@ -30,7 +30,7 @@ jobs:
       - name: Install sherpa-onnx runtime
         run: |
           python -m pip install --upgrade pip
-          python -m pip install "sherpa-onnx==1.13.8" soundfile numpy
+          python -m pip install "sherpa-onnx==1.13.8" soundfile numpy "datasets==3.6.0"
 
       - name: Download official SenseVoiceSmall INT8 model and reference clips
         shell: bash
@@ -166,6 +166,28 @@ jobs:
             --vad-model /tmp/voice-models/silero_vad.onnx \
             --wav-dir /tmp/voice-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/test_wavs \
             --output reports/voice-realtime-simulation.md
+
+      - name: Run multi-utterance public corpus benchmark
+        timeout-minutes: 25
+        run: |
+          python tools/voice-validation/benchmark_public_corpora.py \
+            --para-encoder /tmp/voice-models/paraformer/encoder.int8.onnx \
+            --para-decoder /tmp/voice-models/paraformer/decoder.int8.onnx \
+            --para-tokens /tmp/voice-models/paraformer/tokens.txt \
+            --pkufool-encoder /tmp/voice-models/pkufool-zipformer-small/encoder-chunk-16-left-64.fp16.onnx \
+            --pkufool-decoder /tmp/voice-models/pkufool-zipformer-small/decoder-chunk-16-left-64.onnx \
+            --pkufool-joiner /tmp/voice-models/pkufool-zipformer-small/joiner-chunk-16-left-64.fp16.onnx \
+            --pkufool-tokens /tmp/voice-models/pkufool-zipformer-small/data/tokens.txt \
+            --pkufool-vocab /tmp/voice-models/pkufool-zipformer-small/data/zh-en-yue-11661.vocab \
+            --small-bilingual-dir /tmp/voice-models/sherpa-onnx-streaming-zipformer-small-bilingual-zh-en-2023-02-16 \
+            --zipformer-model /tmp/voice-models/zipformer-small/sherpa-onnx-streaming-zipformer-small-ctc-zh-int8-2025-04-01/model.int8.onnx \
+            --zipformer-tokens /tmp/voice-models/zipformer-small/sherpa-onnx-streaming-zipformer-small-ctc-zh-int8-2025-04-01/tokens.txt \
+            --sense-model /tmp/voice-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/model.int8.onnx \
+            --sense-tokens /tmp/voice-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/tokens.txt \
+            --aishell-count 120 \
+            --ascend-mixed-count 100 \
+            --ascend-en-count 60 \
+            --output reports/voice-public-corpora.md
 
       - name: Run VoxNexus Mandarin INT8 streaming smoke benchmark (optional)
         if: ${{ env.HF_TOKEN != '' }}
