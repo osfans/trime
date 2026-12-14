@@ -1,0 +1,245 @@
+#!/usr/bin/env python3
+"""Real-time paced file simulation: VAD + offline SenseVoice vs streaming Paraformer."""
+from __future__ import annotations
+
+import argparse
+import json
+import queue
+import re
+import threading
+import time
+from pathlib import Path
+
+import numpy as np
+import soundfile as sf
+import sherpa_onnx
+
+SAMPLE_RATE = 16000
+CHUNK_SAMPLES = SAMPLE_RATE // 10
+REFERENCES = {
+    "zh.wav": ("CER", "开放时间早上9点至下午5点。"),
+    "en.wav": ("WER", "The tribal chieftain called for the boy and presented him with 50 pieces of gold."),
+}
+
+
+def edit_distance(a, b):
+    prev = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        cur = [i]
+        for j, y in enumerate(b, 1):
+            cur.append(min(cur[-1] + 1, prev[j] + 1, prev[j - 1] + (x != y)))
+        prev = cur
+    return prev[-1]
+
+
+def error_rate(name, text):
+    metric, ref = REFERENCES[name]
+    if metric == "CER":
+        norm = lambda s: list(re.sub(r"[^\w]", "", s, flags=re.UNICODE).replace("_", ""))
+    else:
+        norm = lambda s: re.findall(r"[a-z]+|\d+", s.lower())
+    truth, hyp = norm(ref), norm(text)
+    return metric, edit_distance(truth, hyp) / max(1, len(truth))
+
+
+def load_audio(path):
+    audio, sr = sf.read(str(path), dtype="float32", always_2d=True)
+    if sr != SAMPLE_RATE:
+        raise RuntimeError(f"{path}: expected {SAMPLE_RATE} Hz, got {sr}")
+    audio = audio.mean(axis=1)
+    # Add trailing silence so both VAD and endpoint detection can finish naturally.
+    return np.concatenate([audio, np.zeros(int(1.5 * SAMPLE_RATE), dtype=np.float32)])
+
+
+def paced_queue(audio):
+    q = queue.Queue()
+    started_at = time.perf_counter()
+
+    def produce():
+        for start in range(0, len(audio), CHUNK_SAMPLES):
+            deadline = started_at + ((start // CHUNK_SAMPLES) + 1) * 0.1
+            delay = deadline - time.perf_counter()
+            if delay > 0:
+                time.sleep(delay)
+            q.put(audio[start : start + CHUNK_SAMPLES])
+        q.put(None)
+
+    threading.Thread(target=produce, daemon=True).start()
+    return q, started_at
+
+
+def simulate_sensevoice(model, tokens, vad_model, audio):
+    recognizer = sherpa_onnx.OfflineRecognizer.from_sense_voice(
+        model=str(model), tokens=str(tokens), num_threads=2,
+        sample_rate=SAMPLE_RATE, language="auto", use_itn=True, debug=False,
+    )
+    vad_config = sherpa_onnx.VadModelConfig()
+    vad_config.silero_vad.model = str(vad_model)
+    vad_config.silero_vad.threshold = 0.5
+    vad_config.silero_vad.min_silence_duration = 0.1
+    vad_config.silero_vad.min_speech_duration = 0.25
+    vad_config.silero_vad.max_speech_duration = 8
+    vad_config.sample_rate = SAMPLE_RATE
+    vad = sherpa_onnx.VoiceActivityDetector(vad_config, buffer_size_in_seconds=20)
+    window_size = vad_config.silero_vad.window_size
+
+    q, started_at = paced_queue(audio)
+    buffer = np.array([], dtype=np.float32)
+    offset = 0
+    speech_started = False
+    last_partial_at = 0.0
+    first_partial_ms = None
+    partial_decodes = 0
+    decode_seconds = 0.0
+    final_text = ""
+
+    while True:
+        samples = q.get()
+        if samples is None:
+            break
+        buffer = np.concatenate([buffer, samples])
+        while offset + window_size <= len(buffer):
+            vad.accept_waveform(buffer[offset : offset + window_size])
+            offset += window_size
+
+        if not speech_started and vad.is_speech_detected():
+            speech_started = True
+            last_partial_at = time.perf_counter()
+
+        now = time.perf_counter()
+        if speech_started and now - last_partial_at >= 0.2:
+            stream = recognizer.create_stream()
+            stream.accept_waveform(SAMPLE_RATE, buffer)
+            t0 = time.perf_counter()
+            recognizer.decode_stream(stream)
+            decode_seconds += time.perf_counter() - t0
+            partial_decodes += 1
+            text = stream.result.text.strip()
+            if text and first_partial_ms is None:
+                first_partial_ms = (time.perf_counter() - started_at) * 1000
+            last_partial_at = time.perf_counter()
+
+        while not vad.empty():
+            segment = vad.front()
+            stream = recognizer.create_stream()
+            stream.accept_waveform(SAMPLE_RATE, segment.samples)
+            vad.pop()
+            t0 = time.perf_counter()
+            recognizer.decode_stream(stream)
+            decode_seconds += time.perf_counter() - t0
+            partial_decodes += 1
+            final_text = stream.result.text.strip()
+            buffer = np.array([], dtype=np.float32)
+            offset = 0
+            speech_started = False
+            last_partial_at = 0.0
+
+    elapsed_ms = (time.perf_counter() - started_at) * 1000
+    return {
+        "engine": "SenseVoice INT8 + Silero VAD / 2 threads",
+        "first_partial_ms": first_partial_ms,
+        "final_ms": elapsed_ms,
+        "decode_calls": partial_decodes,
+        "decode_cpu_seconds": decode_seconds,
+        "text": final_text,
+    }
+
+
+def simulate_paraformer(encoder, decoder, tokens, audio):
+    recognizer = sherpa_onnx.OnlineRecognizer.from_paraformer(
+        tokens=str(tokens), encoder=str(encoder), decoder=str(decoder),
+        num_threads=4, sample_rate=SAMPLE_RATE, feature_dim=80,
+        enable_endpoint_detection=True,
+        rule1_min_trailing_silence=1.8,
+        rule2_min_trailing_silence=0.7,
+        rule3_min_utterance_length=20.0,
+        provider="cpu",
+    )
+    stream = recognizer.create_stream()
+    q, started_at = paced_queue(audio)
+    first_partial_ms = None
+    final_text = ""
+    decode_calls = 0
+    decode_seconds = 0.0
+    while True:
+        samples = q.get()
+        if samples is None:
+            break
+        stream.accept_waveform(SAMPLE_RATE, samples)
+        while recognizer.is_ready(stream):
+            t0 = time.perf_counter()
+            recognizer.decode_stream(stream)
+            decode_seconds += time.perf_counter() - t0
+            decode_calls += 1
+        text = recognizer.get_result(stream).strip()
+        if text and first_partial_ms is None:
+            first_partial_ms = (time.perf_counter() - started_at) * 1000
+        if recognizer.is_endpoint(stream):
+            final_text = text
+            recognizer.reset(stream)
+
+    elapsed_ms = (time.perf_counter() - started_at) * 1000
+    if not final_text:
+        final_text = recognizer.get_result(stream).strip()
+    return {
+        "engine": "Current streaming Paraformer INT8 / 4 threads",
+        "first_partial_ms": first_partial_ms,
+        "final_ms": elapsed_ms,
+        "decode_calls": decode_calls,
+        "decode_cpu_seconds": decode_seconds,
+        "text": final_text,
+    }
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--sense-model", type=Path, required=True)
+    p.add_argument("--sense-tokens", type=Path, required=True)
+    p.add_argument("--para-encoder", type=Path, required=True)
+    p.add_argument("--para-decoder", type=Path, required=True)
+    p.add_argument("--para-tokens", type=Path, required=True)
+    p.add_argument("--vad-model", type=Path, required=True)
+    p.add_argument("--wav-dir", type=Path, required=True)
+    p.add_argument("--output", type=Path, required=True)
+    args = p.parse_args()
+
+    results = []
+    for name in ("zh.wav", "en.wav"):
+        audio = load_audio(args.wav_dir / name)
+        for result in (
+            simulate_sensevoice(args.sense_model, args.sense_tokens, args.vad_model, audio),
+            simulate_paraformer(args.para_encoder, args.para_decoder, args.para_tokens, audio),
+        ):
+            metric, rate = error_rate(name, result["text"])
+            result.update({"wav": name, "metric": metric, "error_rate": rate})
+            results.append(result)
+
+    lines = [
+        "# Real-time paced ASR simulation", "",
+        "- sherpa-onnx 1.13.8 on GitHub Actions Linux x86_64; not an Android device test.",
+        "- 100 ms microphone chunks are delivered in real time by a producer thread.",
+        "- SenseVoice uses the official Sherpa simulated-streaming pattern: Silero VAD plus repeated offline decoding of the growing utterance every 200 ms, then a final VAD segment decode.",
+        "- Paraformer uses the current Trime online recognizer with 100 ms chunks and the fork's endpoint silence settings.",
+        "- 1.5 seconds of trailing silence is appended to allow endpoint finalization.",
+        "- First partial and final times are measured from the beginning of the clip; decode CPU time is accumulated separately.",
+        "",
+        "| Clip | Engine | First partial (ms) | Final (ms) | Decode calls | Decode CPU (s) | Error rate |",
+        "|---|---|---:|---:|---:|---:|---:|",
+    ]
+    for r in results:
+        first = "none" if r["first_partial_ms"] is None else f"{r['first_partial_ms']:.0f}"
+        lines.append(
+            f"| {r['wav']} | {r['engine']} | {first} | {r['final_ms']:.0f} | "
+            f"{r['decode_calls']} | {r['decode_cpu_seconds']:.3f} | "
+            f"{r['metric']} {r['error_rate']:.3f} |"
+        )
+    lines += ["", "## Final transcripts", ""]
+    for r in results:
+        lines += [f"### {r['wav']} — {r['engine']}", "", r["text"] or "(empty result)", ""]
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text("\n".join(lines), encoding="utf-8")
+    print("\n".join(lines))
+
+
+if __name__ == "__main__":
+    main()
