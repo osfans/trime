@@ -35,9 +35,21 @@ def edit_distance(a, b):
 def error_rate(name, text):
     metric, ref = REFERENCES[name]
     if metric == "CER":
-        norm = lambda s: list(re.sub(r"[^\w]", "", s, flags=re.UNICODE).replace("_", ""))
+        digit_map = str.maketrans({
+            "零": "0", "〇": "0", "一": "1", "二": "2", "两": "2",
+            "三": "3", "四": "4", "五": "5", "六": "6", "七": "7",
+            "八": "8", "九": "9",
+        })
+        norm = lambda s: list(re.sub(r"[^\w]", "", s.translate(digit_map), flags=re.UNICODE).replace("_", ""))
     else:
-        norm = lambda s: re.findall(r"[a-z]+|\d+", s.lower())
+        number_words = {
+            "zero": "0", "one": "1", "two": "2", "three": "3", "four": "4",
+            "five": "5", "six": "6", "seven": "7", "eight": "8", "nine": "9",
+            "ten": "10", "eleven": "11", "twelve": "12", "thirteen": "13",
+            "fourteen": "14", "fifteen": "15", "sixteen": "16", "seventeen": "17",
+            "eighteen": "18", "nineteen": "19", "twenty": "20", "fifty": "50",
+        }
+        norm = lambda s: [number_words.get(w, w) for w in re.findall(r"[a-z]+|\d+", s.lower())]
     truth, hyp = norm(ref), norm(text)
     return metric, edit_distance(truth, hyp) / max(1, len(truth))
 
@@ -403,7 +415,7 @@ def main():
         "- Paraformer uses the current Trime online recognizer with 100 ms chunks and the fork's endpoint silence settings.",
         "- Zipformer Small CTC uses its native online recognizer with 100 ms chunks and matching endpoint silence settings.",
         "- 1.5 seconds of trailing silence is appended to allow endpoint finalization.",
-        "- First partial and final times are measured from the beginning of the clip; accumulated decode elapsed time is wall-clock inference time, not process CPU time.",
+        "- First partial and final times are measured from the beginning of the clip; accumulated decode elapsed time is wall-clock inference time, not process CPU time.\n- CER/WER normalize common Chinese numeral glyphs and English number words to digits before scoring.",
         "",
         "| Clip | Engine | First partial (ms) | Final (ms) | Decode calls | Accumulated decode elapsed (s) | Error rate |",
         "|---|---|---:|---:|---:|---:|---:|",
