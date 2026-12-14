@@ -86,6 +86,23 @@ def sensevoice_runner(model: Path, tokens: Path, threads: int):
     return recognizer, init_seconds, decode
 
 
+def firered_runner(model: Path, tokens: Path, threads: int):
+    started = time.perf_counter()
+    recognizer = sherpa_onnx.OfflineRecognizer.from_fire_red_asr_ctc(
+        model=str(model), tokens=str(tokens), num_threads=threads,
+        decoding_method="greedy_search", debug=False, provider="cpu",
+    )
+    init_seconds = time.perf_counter() - started
+
+    def decode(audio: np.ndarray, sample_rate: int) -> str:
+        stream = recognizer.create_stream()
+        stream.accept_waveform(sample_rate, audio)
+        recognizer.decode_stream(stream)
+        return stream.result.text.strip()
+
+    return recognizer, init_seconds, decode
+
+
 def paraformer_runner(encoder: Path, decoder: Path, tokens: Path, threads: int):
     started = time.perf_counter()
     recognizer = sherpa_onnx.OnlineRecognizer.from_paraformer(
@@ -142,6 +159,8 @@ def main():
     parser.add_argument("--para-encoder", type=Path, required=True)
     parser.add_argument("--para-decoder", type=Path, required=True)
     parser.add_argument("--para-tokens", type=Path, required=True)
+    parser.add_argument("--fire-red-model", type=Path, required=True)
+    parser.add_argument("--fire-red-tokens", type=Path, required=True)
     parser.add_argument("--wav-dir", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--repeats", type=int, default=2)
@@ -162,6 +181,17 @@ def main():
             gc.collect()
 
         if wav_name in ("zh.wav", "en.wav"):
+            for threads in (1, 2):
+                recognizer, init_seconds, decode = firered_runner(
+                    args.fire_red_model, args.fire_red_tokens, threads
+                )
+                rows.append(benchmark(
+                    f"FireRedASR2 CTC INT8 / {threads} thread(s) / {wav_name}",
+                    wav_name, init_seconds, decode, audio, sample_rate, args.repeats,
+                ))
+                del decode, recognizer
+                gc.collect()
+
             recognizer, init_seconds, decode = paraformer_runner(
                 args.para_encoder, args.para_decoder, args.para_tokens, 4
             )
@@ -176,8 +206,11 @@ def main():
         "# Isolated ASR model benchmark", "",
         "- Runtime: sherpa-onnx Python 1.13.8",
         "- Platform: GitHub Actions Linux x86_64 CPU (not Android)",
-        "- Candidate: Sherpa SenseVoiceSmall INT8, auto language, ITN enabled",
+        "- Candidates: Sherpa SenseVoiceSmall INT8 (auto language, ITN) and FireRedASR2 CTC INT8",
+
         "- Baseline: Trime's current streaming bilingual Paraformer INT8, 4 threads",
+        "- FireRedASR2 is run on the exact same SenseVoice zh.wav and en.wav audio; no FireRed-specific reference transcript is assumed, so its error metric is n/a.",
+
         "- Audio: official Sherpa model-package test clips, 16 kHz mono",
         "- CER/WER references for zh.wav and en.wav are taken from Sherpa's published 2024-07-17 sample output.",
         "- Warm RTF = median warm decode time / clip duration; lower is faster.",
