@@ -157,7 +157,7 @@ def simulate_sensevoice(model, tokens, vad_model, audio, min_silence):
         "first_partial_ms": first_partial_ms,
         "final_ms": last_final_ms if last_final_ms is not None else elapsed_ms,
         "decode_calls": partial_decodes,
-        "decode_cpu_seconds": decode_seconds,
+        "decode_elapsed_seconds": decode_seconds,
         "text": join_segments(final_segments),
     }
 
@@ -208,7 +208,7 @@ def simulate_paraformer(encoder, decoder, tokens, audio):
         "first_partial_ms": first_partial_ms,
         "final_ms": endpoint_ms if endpoint_ms is not None else elapsed_ms,
         "decode_calls": decode_calls,
-        "decode_cpu_seconds": decode_seconds,
+        "decode_elapsed_seconds": decode_seconds,
         "text": join_segments(final_segments),
     }
 
@@ -249,16 +249,16 @@ def main():
         "- SenseVoice uses the official Sherpa simulated-streaming pattern: Silero VAD plus repeated offline decoding of the growing utterance every 200 ms, then a final VAD segment decode.",
         "- Paraformer uses the current Trime online recognizer with 100 ms chunks and the fork's endpoint silence settings.",
         "- 1.5 seconds of trailing silence is appended to allow endpoint finalization.",
-        "- First partial and final times are measured from the beginning of the clip; decode CPU time is accumulated separately.",
+        "- First partial and final times are measured from the beginning of the clip; accumulated decode elapsed time is wall-clock inference time, not process CPU time.",
         "",
-        "| Clip | Engine | First partial (ms) | Final (ms) | Decode calls | Decode CPU (s) | Error rate |",
+        "| Clip | Engine | First partial (ms) | Final (ms) | Decode calls | Accumulated decode elapsed (s) | Error rate |",
         "|---|---|---:|---:|---:|---:|---:|",
     ]
     for r in results:
         first = "none" if r["first_partial_ms"] is None else f"{r['first_partial_ms']:.0f}"
         lines.append(
             f"| {r['wav']} | {r['engine']} | {first} | {r['final_ms']:.0f} | "
-            f"{r['decode_calls']} | {r['decode_cpu_seconds']:.3f} | "
+            f"{r['decode_calls']} | {r['decode_elapsed_seconds']:.3f} | "
             f"{r['metric']} {r['error_rate']:.3f} |"
         )
     lines += ["", "## Final transcripts", ""]
