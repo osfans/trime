@@ -81,6 +81,19 @@ jobs:
             --token "$HF_TOKEN" --local-dir "$D"
           (cd "$D/int8" && sha256sum -c SHA256SUMS)
 
+      - name: Download gated VoxNexus English INT8 ONNX model (optional)
+        if: ${{ env.HF_TOKEN != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install huggingface_hub
+          D=/tmp/voice-models/voxnexus-en
+          hf download voxnexusai/VoxNexus-ASR-en-24M-v1 config.json \
+            int8/encoder.onnx int8/decoder.onnx int8/joiner.onnx \
+            int8/tokens.txt int8/SHA256SUMS \
+            --token "$HF_TOKEN" --local-dir "$D"
+          (cd "$D/int8" && sha256sum -c SHA256SUMS)
+
       - name: Download bilingual PKUFool Zipformer Small streaming CTC INT8 model
         shell: bash
         run: |
@@ -184,6 +197,8 @@ jobs:
             --zipformer-tokens /tmp/voice-models/zipformer-small/sherpa-onnx-streaming-zipformer-small-ctc-zh-int8-2025-04-01/tokens.txt \
             --sense-model /tmp/voice-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/model.int8.onnx \
             --sense-tokens /tmp/voice-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/tokens.txt \
+            --voxnexus-zh-dir /tmp/voice-models/voxnexus-zh/int8 \
+            --voxnexus-en-dir /tmp/voice-models/voxnexus-en/int8 \
             --aishell-count 120 \
             --ascend-mixed-count 100 \
             --ascend-en-count 60 \
