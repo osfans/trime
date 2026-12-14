@@ -120,7 +120,7 @@ def simulate_sensevoice(model, tokens, vad_model, audio):
             last_partial_at = time.perf_counter()
 
         while not vad.empty():
-            segment = vad.front()
+            segment = vad.front
             stream = recognizer.create_stream()
             stream.accept_waveform(SAMPLE_RATE, segment.samples)
             vad.pop()
