@@ -16,6 +16,8 @@ jobs:
   benchmark:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -66,6 +68,19 @@ jobs:
           test -s /tmp/voice-models/zipformer-small/sherpa-onnx-streaming-zipformer-small-ctc-zh-int8-2025-04-01/model.int8.onnx
           test -s /tmp/voice-models/zipformer-small/sherpa-onnx-streaming-zipformer-small-ctc-zh-int8-2025-04-01/tokens.txt
 
+      - name: Download gated VoxNexus Mandarin INT8 ONNX model (optional)
+        if: ${{ env.HF_TOKEN != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install huggingface_hub
+          D=/tmp/voice-models/voxnexus-zh
+          hf download voxnexusai/VoxNexus-ASR-zh-28M-v1 config.json \
+            int8/encoder.onnx int8/decoder.onnx int8/joiner.onnx \
+            int8/tokens.txt int8/SHA256SUMS \
+            --token "$HF_TOKEN" --local-dir "$D"
+          (cd "$D/int8" && sha256sum -c SHA256SUMS)
+
       - name: Download Silero VAD model
         run: |
           curl -fL --retry 4 --retry-delay 2 \
@@ -98,6 +113,16 @@ jobs:
             --vad-model /tmp/voice-models/silero_vad.onnx \
             --wav-dir /tmp/voice-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/test_wavs \
             --output reports/voice-realtime-simulation.md
+
+      - name: Run VoxNexus Mandarin INT8 streaming smoke benchmark (optional)
+        if: ${{ env.HF_TOKEN != '' }}
+        run: |
+          python tools/voice-validation/benchmark_voxnexus.py \
+            --model-dir /tmp/voice-models/voxnexus-zh/int8 \
+            --wav /tmp/voice-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/test_wavs/zh.wav \
+            --output reports/voxnexus-streaming-smoke.md \
+            --threads 2
+
 
       - name: Upload benchmark reports
         uses: actions/upload-artifact@v4
