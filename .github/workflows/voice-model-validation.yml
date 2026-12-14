@@ -54,17 +54,17 @@ jobs:
             test -s "$D/$f"
           done
 
-      - name: Download FireRedASR2 CTC INT8 comparison model
+      - name: Download lightweight streaming Zipformer CTC INT8 model
         shell: bash
         run: |
           set -euo pipefail
           curl -fL --retry 4 --retry-delay 2 \
-            -o /tmp/fire-red-asr2.tar.bz2 \
-            https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-fire-red-asr2-ctc-zh_en-int8-2026-02-25.tar.bz2
-          mkdir -p /tmp/voice-models/fire-red
-          tar -xjf /tmp/fire-red-asr2.tar.bz2 -C /tmp/voice-models/fire-red
-          test -s /tmp/voice-models/fire-red/sherpa-onnx-fire-red-asr2-ctc-zh_en-int8-2026-02-25/model.int8.onnx
-          test -s /tmp/voice-models/fire-red/sherpa-onnx-fire-red-asr2-ctc-zh_en-int8-2026-02-25/tokens.txt
+            -o /tmp/zipformer-small.tar.bz2 \
+            https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-small-ctc-zh-int8-2025-04-01.tar.bz2
+          mkdir -p /tmp/voice-models/zipformer-small
+          tar -xjf /tmp/zipformer-small.tar.bz2 -C /tmp/voice-models/zipformer-small
+          test -s /tmp/voice-models/zipformer-small/sherpa-onnx-streaming-zipformer-small-ctc-zh-int8-2025-04-01/model.int8.onnx
+          test -s /tmp/voice-models/zipformer-small/sherpa-onnx-streaming-zipformer-small-ctc-zh-int8-2025-04-01/tokens.txt
 
       - name: Download Silero VAD model
         run: |
@@ -81,8 +81,6 @@ jobs:
             --para-encoder /tmp/voice-models/paraformer/encoder.int8.onnx \
             --para-decoder /tmp/voice-models/paraformer/decoder.int8.onnx \
             --para-tokens /tmp/voice-models/paraformer/tokens.txt \
-            --fire-red-model /tmp/voice-models/fire-red/sherpa-onnx-fire-red-asr2-ctc-zh_en-int8-2026-02-25/model.int8.onnx \
-            --fire-red-tokens /tmp/voice-models/fire-red/sherpa-onnx-fire-red-asr2-ctc-zh_en-int8-2026-02-25/tokens.txt \
             --wav-dir /tmp/voice-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/test_wavs \
             --output reports/voice-model-benchmark.md \
             --repeats 2
@@ -95,6 +93,8 @@ jobs:
             --para-encoder /tmp/voice-models/paraformer/encoder.int8.onnx \
             --para-decoder /tmp/voice-models/paraformer/decoder.int8.onnx \
             --para-tokens /tmp/voice-models/paraformer/tokens.txt \
+            --zipformer-model /tmp/voice-models/zipformer-small/sherpa-onnx-streaming-zipformer-small-ctc-zh-int8-2025-04-01/model.int8.onnx \
+            --zipformer-tokens /tmp/voice-models/zipformer-small/sherpa-onnx-streaming-zipformer-small-ctc-zh-int8-2025-04-01/tokens.txt \
             --vad-model /tmp/voice-models/silero_vad.onnx \
             --wav-dir /tmp/voice-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/test_wavs \
             --output reports/voice-realtime-simulation.md
