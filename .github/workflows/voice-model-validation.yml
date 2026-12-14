@@ -221,6 +221,22 @@ jobs:
             echo "VoxNexus Mandarin files unavailable or incomplete; skipping optional smoke benchmark."
           fi
 
+      - name: Test final-character retention under different silence durations
+        shell: bash
+        run: |
+          D=/tmp/voice-models/voxnexus-zh/int8
+          if [[ -s "$D/encoder.onnx" && -s "$D/decoder.onnx" && -s "$D/joiner.onnx" ]]; then
+            python tools/voice-validation/benchmark_tail_completion.py \
+              --wav /tmp/voice-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/test_wavs/zh.wav \
+              --para-dir /tmp/voice-models/paraformer \
+              --vx-dir "$D" \
+              --sense-model /tmp/voice-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/model.int8.onnx \
+              --sense-tokens /tmp/voice-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/tokens.txt \
+              --output reports/voice-tail-completion.md
+          else
+            echo "VoxNexus unavailable; tail completion benchmark skipped."
+          fi
+
       - name: Upload benchmark reports
         uses: actions/upload-artifact@v4
         with:
