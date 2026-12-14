@@ -90,10 +90,13 @@ jobs:
           BASE=https://huggingface.co/pkufool/zipformer-small-streaming/resolve/main
           curl -fL --retry 4 --retry-delay 2 -o "$D/ctc-chunk-16-left-64.int8.onnx" "$BASE/ctc-chunk-16-left-64.int8.onnx"
           curl -fL --retry 4 --retry-delay 2 -o "$D/data/tokens.txt" "$BASE/data/tokens.txt"
-          curl -fL --retry 4 --retry-delay 2 -o "$D/data/zh-en-8776.vocab" "$BASE/data/zh-en-8776.vocab"
+          curl -fL --retry 4 --retry-delay 2 -o "$D/data/zh-en-yue-11661.vocab" "$BASE/data/zh-en-yue-11661.vocab"
           test -s "$D/ctc-chunk-16-left-64.int8.onnx"
           test -s "$D/data/tokens.txt"
-          test -s "$D/data/zh-en-8776.vocab"
+          test -s "$D/data/zh-en-yue-11661.vocab"
+          test "$(stat -c%s "$D/ctc-chunk-16-left-64.int8.onnx")" -gt 10000000
+          test "$(stat -c%s "$D/data/tokens.txt")" -gt 50000
+          test "$(stat -c%s "$D/data/zh-en-yue-11661.vocab")" -gt 50000
           ls -lh "$D" "$D/data"
 
       - name: Download Silero VAD model
@@ -127,7 +130,7 @@ jobs:
             --zipformer-tokens /tmp/voice-models/zipformer-small/sherpa-onnx-streaming-zipformer-small-ctc-zh-int8-2025-04-01/tokens.txt \
             --pkufool-ctc-model /tmp/voice-models/pkufool-zipformer-small/ctc-chunk-16-left-64.int8.onnx \
             --pkufool-tokens /tmp/voice-models/pkufool-zipformer-small/data/tokens.txt \
-            --pkufool-vocab /tmp/voice-models/pkufool-zipformer-small/data/zh-en-8776.vocab \
+            --pkufool-vocab /tmp/voice-models/pkufool-zipformer-small/data/zh-en-yue-11661.vocab \
             --vad-model /tmp/voice-models/silero_vad.onnx \
             --wav-dir /tmp/voice-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/test_wavs \
             --output reports/voice-realtime-simulation.md
