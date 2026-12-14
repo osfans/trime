@@ -70,6 +70,7 @@ jobs:
 
       - name: Download gated VoxNexus Mandarin INT8 ONNX model (optional)
         if: ${{ env.HF_TOKEN != '' }}
+        continue-on-error: true
         shell: bash
         run: |
           set -euo pipefail
@@ -83,6 +84,7 @@ jobs:
 
       - name: Download gated VoxNexus English INT8 ONNX model (optional)
         if: ${{ env.HF_TOKEN != '' }}
+        continue-on-error: true
         shell: bash
         run: |
           set -euo pipefail
@@ -212,7 +214,6 @@ jobs:
             --wav /tmp/voice-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/test_wavs/zh.wav \
             --output reports/voxnexus-streaming-smoke.md \
             --threads 2
-
 
       - name: Upload benchmark reports
         uses: actions/upload-artifact@v4
