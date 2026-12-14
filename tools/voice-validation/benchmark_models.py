@@ -9,6 +9,7 @@ comparison, not a claim about real-world Chinese dictation accuracy or Android.
 from __future__ import annotations
 
 import argparse
+import gc
 import statistics
 import time
 from pathlib import Path
@@ -38,12 +39,9 @@ def sensevoice_runner(model: Path, tokens: Path, threads: int):
 
     def decode(audio: np.ndarray, sample_rate: int) -> str:
         stream = recognizer.create_stream()
-        try:
-            stream.accept_waveform(sample_rate, audio)
-            recognizer.decode_stream(stream)
-            return stream.result.text.strip()
-        finally:
-            stream.release()
+        stream.accept_waveform(sample_rate, audio)
+        recognizer.decode_stream(stream)
+        return stream.result.text.strip()
 
     return recognizer, init_seconds, decode
 
@@ -59,20 +57,17 @@ def paraformer_runner(encoder: Path, decoder: Path, tokens: Path, threads: int):
 
     def decode(audio: np.ndarray, sample_rate: int) -> str:
         stream = recognizer.create_stream()
-        try:
-            stream.accept_waveform(sample_rate, audio)
-            stream.accept_waveform(sample_rate, np.zeros(int(0.5 * sample_rate), dtype=np.float32))
-            stream.input_finished()
-            while recognizer.is_ready(stream):
-                recognizer.decode_stream(stream)
-            return recognizer.get_result(stream).strip()
-        finally:
-            stream.release()
+        stream.accept_waveform(sample_rate, audio)
+        stream.accept_waveform(sample_rate, np.zeros(int(0.5 * sample_rate), dtype=np.float32))
+        stream.input_finished()
+        while recognizer.is_ready(stream):
+            recognizer.decode_stream(stream)
+        return recognizer.get_result(stream).strip()
 
     return recognizer, init_seconds, decode
 
 
-def benchmark(label, recognizer, init_seconds, decode, audio, sample_rate, repeats):
+def benchmark(label, init_seconds, decode, audio, sample_rate, repeats):
     duration = len(audio) / sample_rate
     started = time.perf_counter()
     first_text = decode(audio, sample_rate)
@@ -93,7 +88,6 @@ def benchmark(label, recognizer, init_seconds, decode, audio, sample_rate, repea
         "warm_rtf": warm_p50 / duration,
         "text": texts[-1],
         "stable_text": len(set(texts)) == 1,
-        "recognizer": recognizer,
     }
 
 
@@ -110,33 +104,29 @@ def main():
     args = parser.parse_args()
 
     rows = []
-    try:
-        for wav_name in ("zh.wav", "en.wav", "ja.wav", "ko.wav", "yue.wav"):
-            audio, sample_rate = load_audio(args.wav_dir / wav_name)
-            for threads in (1, 2, 4):
-                recognizer, init_seconds, decode = sensevoice_runner(
-                    args.sense_model, args.sense_tokens, threads
-                )
-                try:
-                    rows.append(benchmark(
-                        f"SenseVoice INT8 / {threads} thread(s) / {wav_name}",
-                        recognizer, init_seconds, decode, audio, sample_rate, args.repeats,
-                    ))
-                finally:
-                    recognizer.release()
-            if wav_name in ("zh.wav", "en.wav"):
-                recognizer, init_seconds, decode = paraformer_runner(
-                    args.para_encoder, args.para_decoder, args.para_tokens, 4
-                )
-                try:
-                    rows.append(benchmark(
-                        f"Current Paraformer INT8 / 4 threads / {wav_name}",
-                        recognizer, init_seconds, decode, audio, sample_rate, args.repeats,
-                    ))
-                finally:
-                    recognizer.release()
-    finally:
-        args.output.parent.mkdir(parents=True, exist_ok=True)
+    for wav_name in ("zh.wav", "en.wav", "ja.wav", "ko.wav", "yue.wav"):
+        audio, sample_rate = load_audio(args.wav_dir / wav_name)
+        for threads in (1, 2, 4):
+            recognizer, init_seconds, decode = sensevoice_runner(
+                args.sense_model, args.sense_tokens, threads
+            )
+            rows.append(benchmark(
+                f"SenseVoice INT8 / {threads} thread(s) / {wav_name}",
+                init_seconds, decode, audio, sample_rate, args.repeats,
+            ))
+            del decode, recognizer
+            gc.collect()
+
+        if wav_name in ("zh.wav", "en.wav"):
+            recognizer, init_seconds, decode = paraformer_runner(
+                args.para_encoder, args.para_decoder, args.para_tokens, 4
+            )
+            rows.append(benchmark(
+                f"Current Paraformer INT8 / 4 threads / {wav_name}",
+                init_seconds, decode, audio, sample_rate, args.repeats,
+            ))
+            del decode, recognizer
+            gc.collect()
 
     lines = [
         "# Isolated ASR model benchmark", "",
@@ -161,6 +151,7 @@ def main():
     lines += ["", "## Recognized text", ""]
     for row in rows:
         lines += [f"### {row['label']}", "", row["text"] or "(empty result)", ""]
+    args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text("\n".join(lines), encoding="utf-8")
     print("\n".join(lines))
 
