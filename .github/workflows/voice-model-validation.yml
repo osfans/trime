@@ -208,12 +208,18 @@ jobs:
 
       - name: Run VoxNexus Mandarin INT8 streaming smoke benchmark (optional)
         if: ${{ env.HF_TOKEN != '' }}
+        shell: bash
         run: |
-          python tools/voice-validation/benchmark_voxnexus.py \
-            --model-dir /tmp/voice-models/voxnexus-zh/int8 \
-            --wav /tmp/voice-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/test_wavs/zh.wav \
-            --output reports/voxnexus-streaming-smoke.md \
-            --threads 2
+          D=/tmp/voice-models/voxnexus-zh/int8
+          if [[ -s "$D/tokens.txt" && -s "$D/encoder.onnx" && -s "$D/decoder.onnx" && -s "$D/joiner.onnx" ]]; then
+            python tools/voice-validation/benchmark_voxnexus.py \
+              --model-dir "$D" \
+              --wav /tmp/voice-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/test_wavs/zh.wav \
+              --output reports/voxnexus-streaming-smoke.md \
+              --threads 2
+          else
+            echo "VoxNexus Mandarin files unavailable or incomplete; skipping optional smoke benchmark."
+          fi
 
       - name: Upload benchmark reports
         uses: actions/upload-artifact@v4
