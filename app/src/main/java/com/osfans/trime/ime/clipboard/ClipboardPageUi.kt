@@ -39,6 +39,10 @@ class ClipboardPageUi(override val ctx: Context) : Ui {
     val recyclerView =
         recyclerView {
             addItemDecoration(SpacesItemDecoration(dp(4)))
+            // Each item gets 4dp on every side, so neighbours are 8dp apart;
+            // pad the list by another 4dp to make the outer edges match.
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+            clipToPadding = false
         }
 
     override val root: LinearLayout =
