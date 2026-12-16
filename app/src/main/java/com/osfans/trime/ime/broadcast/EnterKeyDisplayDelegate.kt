@@ -37,7 +37,7 @@ class EnterKeyDisplayDelegate(override val di: DI) : DIAware {
     }
 
     /** Updates the visible text before notifying listeners, without repeating unchanged labels. */
-    internal fun updateLabel(inputType: Int, imeOptions: Int, actionId: Int, actionLabel: CharSequence?) {
+    private fun updateLabel(inputType: Int, imeOptions: Int, actionId: Int, actionLabel: CharSequence?) {
         val action = EditorEnterAction.resolve(inputType, imeOptions, actionId, actionLabel)
         val label = EditorEnterAction.label(action, actionLabel, mode.ordinal, theme.style.enterLabels.default) { themeAction ->
             with(theme.style.enterLabels) {
