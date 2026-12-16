@@ -24,7 +24,7 @@ import java.util.zip.ZipOutputStream
  * 所有方法返回 null 表示成功，非 null 是给用户看的一行错误。
  */
 object CloudBackup {
-    private const val REMOTE_DIR = "trime"
+    // 放在 WebDAV 根目录：HttpURLConnection 不能发 MKCOL 建目录，根目录省掉这一步。
     private const val REMOTE_FILE = "trime-userdata.zip"
     private const val MAX_ENTRY_BYTES = 32L * 1024 * 1024
     private val SKIP_DIRS = arrayOf("build", ".git")
@@ -64,12 +64,8 @@ object CloudBackup {
         }
 
         val client = client()
-        client.ensureDirectory(REMOTE_DIR)?.let {
-            zip.delete()
-            return it
-        }
         val error = client.put(
-            "$REMOTE_DIR/$REMOTE_FILE",
+            REMOTE_FILE,
             FileInputStream(zip),
             zip.length().toInt(),
         )
@@ -79,7 +75,7 @@ object CloudBackup {
 
     fun restore(context: Context): String? {
         if (!isConfigured()) return "请先填写服务器地址、帐号与应用密码"
-        val stream = client().get("$REMOTE_DIR/$REMOTE_FILE")
+        val stream = client().get(REMOTE_FILE)
             ?: return "云端还没有备份文件，先做一次备份"
         val dir = localDir(context)
         if (!dir.exists() && !dir.mkdirs()) return "无法创建用户目录：${dir.absolutePath}"
