@@ -8,6 +8,7 @@ package com.osfans.trime.ime.page
 
 import com.osfans.trime.ime.candidates.unrolled.page.FlexboxUnrolledCandidatePage
 import com.osfans.trime.ime.clipboard.ClipboardPage
+import com.osfans.trime.ime.handwriting.HandwritingPage
 import com.osfans.trime.ime.keyboard.KeyboardPage
 import com.osfans.trime.ime.segments.SegmentsPage
 import com.osfans.trime.ime.switches.SwitchOptionPage
@@ -34,5 +35,6 @@ class TrimeInputPageFactory(override val di: DI) :
         is InputRoute.Clipboard -> ClipboardPage(di, route.tab)
         is InputRoute.Segments -> SegmentsPage(di, route.text, route.sensitive)
         InputRoute.Candidates -> FlexboxUnrolledCandidatePage(di)
+        InputRoute.Handwriting -> HandwritingPage(di)
     }
 }
