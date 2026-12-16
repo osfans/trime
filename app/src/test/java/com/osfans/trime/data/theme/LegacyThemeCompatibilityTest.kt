@@ -35,7 +35,7 @@ class LegacyThemeCompatibilityTest :
             val normalized = LegacyThemeCompatibility.normalize(source)
             val theme = ThemeYaml.parser.decodeFromYamlNode<Theme>(normalized)
 
-            Then("old style keys migrate without overriding modern settings") {
+            Then("old style keys are migrated without overriding explicitly configured modern keys") {
                 theme.style.keyHeight shouldBe 48
                 theme.style.roundCorner shouldBe 7f
                 theme.style.keyboardPaddingLeft shouldBe 2
