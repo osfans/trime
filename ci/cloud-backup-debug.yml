@@ -1,0 +1,47 @@
+# SPDX-FileCopyrightText: 2015 - 2026 Rime community
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# 只为 fork 上验证「WebDAV 云备份」补丁能不能编译并产出可安装的 debug APK。
+# upstream 的 nightly / release 工作流都有 `github.repository == 'osfans/trime'`
+# 限制，fork 里跑不起来，所以这里单独放一个手动触发的最小构建。
+
+name: Cloud backup debug build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: "temurin"
+          java-version: 25
+          cache: "gradle"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools cmake;3.31.6"
+
+      - name: Build debug APK
+        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: trime-cloud-backup-debug
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
