@@ -18,13 +18,13 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.osfans.trime.R
 import com.osfans.trime.core.RimeMessage
-import com.osfans.trime.daemon.RimeSession
+import com.osfans.trime.daemon.RimeConnection
 import com.osfans.trime.data.prefs.AppPrefs
 import com.osfans.trime.data.theme.Theme
 import com.osfans.trime.data.theme.ThemeManager
 import com.osfans.trime.data.theme.ThemePrefs
 import com.osfans.trime.data.theme.ThemeScope
-import com.osfans.trime.ime.keyboard.InputFeedbackManager
+import com.osfans.trime.ime.feedback.InputFeedbackManager
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import splitties.dimensions.dp
@@ -33,7 +33,7 @@ import kotlin.math.max
 
 abstract class BaseInputView(
     val service: TrimeInputMethodService,
-    val rime: RimeSession,
+    val rime: RimeConnection,
     val scope: ThemeScope,
 ) : ConstraintLayout(service) {
     /** The theme config; geometry is theme-scoped, colors go through [scope.colors]. */
