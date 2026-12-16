@@ -8,41 +8,41 @@ package com.osfans.trime.ime.handwriting
 import android.content.Context
 
 /**
- * 手写识别的本地配置：百度智能云手写 OCR 的 AK/SK。
+ * 手写识别的本地配置。
  *
- * 单独存一份，不塞进 AppPrefs，避免和主题/键盘配置混在一起。
- * AK/SK 在百度智能云控制台「文字识别 → 应用列表」里创建应用后得到。
+ * 识别引擎用 Google ML Kit Digital Ink（免费、可离线、支持中文手写），
+ * 模型由 Play 服务在首次使用时下载，所以这里只存语言与上屏习惯。
  */
 object HandwritingPrefs {
     private const val NAME = "trime_handwriting"
-    private const val KEY_AK = "baidu_ak"
-    private const val KEY_SK = "baidu_sk"
+    private const val KEY_LANG = "language_tag"
     private const val KEY_AUTO = "auto_commit"
     private const val KEY_DELAY = "recognize_delay_ms"
 
+    /** 可选识别语言，值是 ML Kit 的 BCP-47 语言标签。 */
+    val languages = listOf(
+        "zh-Hans" to "简体中文",
+        "zh-Hant" to "繁體中文",
+        "en-US" to "English",
+    )
+
     private fun sp(ctx: Context) = ctx.applicationContext.getSharedPreferences(NAME, Context.MODE_PRIVATE)
 
-    fun ak(ctx: Context): String = sp(ctx).getString(KEY_AK, "").orEmpty()
+    fun languageTag(ctx: Context): String = sp(ctx).getString(KEY_LANG, "zh-Hans") ?: "zh-Hans"
 
-    fun sk(ctx: Context): String = sp(ctx).getString(KEY_SK, "").orEmpty()
+    fun languageName(ctx: Context): String =
+        languages.firstOrNull { it.first == languageTag(ctx) }?.second ?: languageTag(ctx)
 
-    /** 识别出第一个字后是否直接上屏。 */
+    /** 识别出首选后是否直接上屏。 */
     fun autoCommit(ctx: Context): Boolean = sp(ctx).getBoolean(KEY_AUTO, true)
 
     /** 抬手后等待多久再识别，毫秒。 */
     fun recognizeDelay(ctx: Context): Long = sp(ctx).getLong(KEY_DELAY, 600L)
 
-    fun isConfigured(ctx: Context): Boolean = ak(ctx).isNotBlank() && sk(ctx).isNotBlank()
-
-    fun save(ctx: Context, ak: String, sk: String, autoCommit: Boolean) {
+    fun save(ctx: Context, languageTag: String, autoCommit: Boolean) {
         sp(ctx).edit()
-            .putString(KEY_AK, ak.trim())
-            .putString(KEY_SK, sk.trim())
+            .putString(KEY_LANG, languageTag)
             .putBoolean(KEY_AUTO, autoCommit)
             .apply()
-    }
-
-    fun setAutoCommit(ctx: Context, auto: Boolean) {
-        sp(ctx).edit().putBoolean(KEY_AUTO, auto).apply()
     }
 }
