@@ -7,14 +7,13 @@ package com.osfans.trime.ui.main
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import com.osfans.trime.daemon.RimeDaemon
-import com.osfans.trime.daemon.RimeSession
 
 class MainViewModel : ViewModel() {
     val toolbarTitle = MutableLiveData<String>()
 
     val topOptionsMenu = MutableLiveData<Boolean>()
 
-    val rime = RimeDaemon.createSession(javaClass.name)
+    val rime = RimeDaemon.connect(javaClass.name)
 
     val restartBackgroundSyncWork = MutableLiveData(false)
 
@@ -66,6 +65,6 @@ class MainViewModel : ViewModel() {
     }
 
     override fun onCleared() {
-        RimeDaemon.destroySession(javaClass.name)
+        RimeDaemon.disconnect(javaClass.name)
     }
 }
