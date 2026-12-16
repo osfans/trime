@@ -6,7 +6,6 @@
 package com.osfans.trime.ime.handwriting
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -15,13 +14,16 @@ import android.view.MotionEvent
 import android.view.View
 
 /**
- * 手写画板：只负责采笔迹和把笔迹画成位图。
+ * 手写画板：一边把笔迹画出来，一边把点序列（含时间戳）记下来交给识别器。
  *
- * 一笔抬起时回调 [onStrokeFinished]，由上层决定何时去识别。
+ * 只存位图会丢掉笔顺和速度信息，ML Kit 这类时序模型正是靠这些数据认字的。
  */
 class HandwritingPad(context: Context) : View(context) {
+    private val strokes = mutableListOf<MutableList<InkPoint>>()
     private val paths = mutableListOf<Path>()
-    private var current: Path? = null
+
+    private var currentStroke: MutableList<InkPoint>? = null
+    private var currentPath: Path? = null
 
     private val background = Paint().apply { color = Color.WHITE }
 
@@ -44,21 +46,27 @@ class HandwritingPad(context: Context) : View(context) {
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        val now = System.currentTimeMillis()
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                val stroke = mutableListOf(InkPoint(event.x, event.y, now))
+                strokes.add(stroke)
+                currentStroke = stroke
                 val path = Path().apply { moveTo(event.x, event.y) }
                 paths.add(path)
-                current = path
+                currentPath = path
                 invalidate()
             }
 
             MotionEvent.ACTION_MOVE -> {
-                current?.lineTo(event.x, event.y)
+                currentStroke?.add(InkPoint(event.x, event.y, now))
+                currentPath?.lineTo(event.x, event.y)
                 invalidate()
             }
 
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                current = null
+                currentStroke = null
+                currentPath = null
                 invalidate()
                 onStrokeFinished?.invoke()
             }
@@ -67,22 +75,15 @@ class HandwritingPad(context: Context) : View(context) {
     }
 
     fun clear() {
+        strokes.clear()
         paths.clear()
-        current = null
+        currentStroke = null
+        currentPath = null
         invalidate()
     }
 
-    fun isEmpty(): Boolean = paths.isEmpty()
+    fun isEmpty(): Boolean = strokes.isEmpty()
 
-    /** 把当前笔迹渲染成白底位图，供识别引擎使用。 */
-    fun exportBitmap(): Bitmap? {
-        if (width <= 0 || height <= 0 || paths.isEmpty()) return null
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        canvas.drawColor(Color.WHITE)
-        for (path in paths) {
-            canvas.drawPath(path, ink)
-        }
-        return bitmap
-    }
+    /** 导出笔迹点序列，供识别引擎使用。 */
+    fun exportStrokes(): List<List<InkPoint>> = strokes.map { it.toList() }
 }
