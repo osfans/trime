@@ -8,17 +8,16 @@ package com.osfans.trime.ime.candidates.unrolled
 import androidx.paging.PagingSource
 import androidx.paging.PagingState
 import com.osfans.trime.core.CandidateProto
-import com.osfans.trime.daemon.RimeSession
+import com.osfans.trime.daemon.RimeConnection
 import timber.log.Timber
 
 class CandidatesPagingSource(
-    val rime: RimeSession,
+    val rime: RimeConnection,
     val total: Int,
-    val offset: Int,
 ) : PagingSource<Int, CandidateProto>() {
     override suspend fun load(params: LoadParams<Int>): LoadResult<Int, CandidateProto> {
-        // use candidate index for key, null means load from beginning (including offset)
-        val startIndex = params.key ?: offset
+        // use candidate index for key, null means load from the first candidate
+        val startIndex = params.key ?: 0
         val pageSize = params.loadSize
         Timber.d("getCandidates(offset=$startIndex, limit=$pageSize)")
         val candidates =
