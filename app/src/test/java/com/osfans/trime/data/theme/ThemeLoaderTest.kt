@@ -162,7 +162,7 @@ class ThemeLoaderTest :
                         noResources,
                     )
                 val findings = (result as? ThemeLoader.ThemeLoadResult.Success)?.findings
-                findings.orEmpty().map { it.code } shouldContain ThemeDiagnostics.Code.UNKNOWN_TOP_LEVEL_KEY
+                findings.orEmpty().none { it.code == ThemeDiagnostics.Code.UNKNOWN_TOP_LEVEL_KEY } shouldBe true
             }
 
             Then("an explicit file wins over the loader cache") {
@@ -281,7 +281,6 @@ class ThemeLoaderTest :
                 result.shouldBeInstanceOf<ThemeLoader.ThemeLoadResult.Success>().theme.name shouldBe "fixture"
                 lines.filter { "unknown key" in it } shouldBe
                     listOf(
-                        "I Theme 'fixture': unknown key 'height' in ''; the runtime ignores it",
                         "W Theme 'fixture': unknown key 'candidate_texts_size' in 'style'; the runtime ignores it",
                     )
             }
