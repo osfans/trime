@@ -1,11 +1,3 @@
-# SPDX-FileCopyrightText: 2015 - 2026 Rime community
-#
-# SPDX-License-Identifier: GPL-3.0-or-later
-#
-# 只为 fork 上验证「WebDAV 云备份」补丁能不能编译并产出可安装的 debug APK。
-# upstream 的 nightly / release 工作流都有 `github.repository == 'osfans/trime'`
-# 限制，fork 里跑不起来，所以这里单独放一个手动触发的最小构建。
-
 name: Cloud backup debug build
 
 on:
@@ -36,8 +28,20 @@ jobs:
         with:
           packages: "platform-tools cmake;3.31.6"
 
+      # 固定签名：keystore 以 base64 存在 .ci/debug.jks.b64，解出来用于签名，
+      # 这样每次构建签名一致，可以直接覆盖安装而不用卸载（配置不会丢）。
+      - name: Prepare signing key
+        run: |
+          mkdir -p .ci
+          base64 -d .ci/debug.jks.b64 > .ci/debug.jks
+
       - name: Build debug APK
-        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+        run: |
+          ./gradlew :app:assembleDebug --no-daemon --stacktrace \
+            -Pandroid.injected.signing.store.file=$PWD/.ci/debug.jks \
+            -Pandroid.injected.signing.store.password=android \
+            -Pandroid.injected.signing.key.alias=androiddebugkey \
+            -Pandroid.injected.signing.key.password=android
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
