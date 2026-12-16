@@ -6,6 +6,7 @@
 package com.osfans.trime.ime.core
 
 import android.annotation.SuppressLint
+import android.graphics.Rect
 import android.os.Build
 import android.view.ContextThemeWrapper
 import android.view.View
@@ -20,7 +21,7 @@ import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
 import com.osfans.trime.core.CompositionProto
 import com.osfans.trime.core.RimeMessage
-import com.osfans.trime.daemon.RimeSession
+import com.osfans.trime.daemon.RimeConnection
 import com.osfans.trime.data.prefs.AppPrefs
 import com.osfans.trime.data.theme.Theme
 import com.osfans.trime.data.theme.ThemeScope
@@ -33,11 +34,18 @@ import com.osfans.trime.ime.candidates.compact.CompactCandidateDelegate
 import com.osfans.trime.ime.candidates.popup.PopupCandidatesMode
 import com.osfans.trime.ime.composition.PreeditDelegate
 import com.osfans.trime.ime.keyboard.CommonKeyboardActionListener
+import com.osfans.trime.ime.keyboard.FloatingKeyboardDelegate
+import com.osfans.trime.ime.keyboard.FloatingKeyboardGeometry
+import com.osfans.trime.ime.keyboard.KeyboardPage
 import com.osfans.trime.ime.keyboard.KeyboardPrefs.isLandscapeMode
-import com.osfans.trime.ime.keyboard.KeyboardWindow
+import com.osfans.trime.ime.page.InputHost
+import com.osfans.trime.ime.page.InputNavigator
+import com.osfans.trime.ime.page.InputPage
+import com.osfans.trime.ime.page.InputPageFactory
+import com.osfans.trime.ime.page.InputRoute
+import com.osfans.trime.ime.page.TrimeInputPageFactory
 import com.osfans.trime.ime.popup.PopupDelegate
-import com.osfans.trime.ime.symbol.LiquidWindow
-import com.osfans.trime.ime.window.BoardWindowManager
+import com.osfans.trime.ime.symbol.LiquidPage
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.kodein.di.DI
@@ -54,10 +62,8 @@ import splitties.views.dsl.constraintlayout.centerHorizontally
 import splitties.views.dsl.constraintlayout.centerInParent
 import splitties.views.dsl.constraintlayout.constraintLayout
 import splitties.views.dsl.constraintlayout.endOfParent
-import splitties.views.dsl.constraintlayout.endToStartOf
 import splitties.views.dsl.constraintlayout.lParams
 import splitties.views.dsl.constraintlayout.startOfParent
-import splitties.views.dsl.constraintlayout.startToEndOf
 import splitties.views.dsl.constraintlayout.topOfParent
 import splitties.views.dsl.core.add
 import splitties.views.dsl.core.imageView
@@ -69,10 +75,10 @@ import splitties.views.imageDrawable
 /**
  * Successor of the old InputRoot
  */
-@SuppressLint("ViewConstructor")
+@SuppressLint("ViewConstructor", "ClickableViewAccessibility")
 class InputView(
     service: TrimeInputMethodService,
-    rime: RimeSession,
+    rime: RimeConnection,
     scope: ThemeScope,
 ) : BaseInputView(service, rime, scope),
     DIAware {
@@ -83,23 +89,35 @@ class InputView(
     private val voiceOverlay = VoiceBarOverlay(service)
     private val placeholderListener = OnClickListener { }
 
-    private val leftPaddingSpace =
-        view(::View) {
-            isFocusable = false
-            setOnClickListener(placeholderListener)
-        }
+    private val prefs = AppPrefs.defaultInstance()
 
-    private val rightPaddingSpace =
-        view(::View) {
-            isFocusable = false
-            setOnClickListener(placeholderListener)
-        }
+    private var dockedBottomInset = 0
+
+    private val navBarBottomInset: Int
+        get() = if (floatingKeyboard.isActive) floatingKeyboard.systemInsets.bottom else dockedBottomInset
 
     private val bottomPaddingSpace =
         view(::View) {
             isFocusable = false
             setOnClickListener(placeholderListener)
         }
+
+    private val hideBarByPreference by prefs.keyboard.hideInputBar
+
+    private var lastKeyboardHeightPx = 0
+
+    /** The bar occupies the same height on every page, so the window never resizes on a switch. */
+    private val barSlotHeightPx: Int
+        get() {
+            if (hideBarByPreference) return 0
+            val base = dp(inputBar.themedHeight)
+            return if (floatingKeyboard.isActive) floatingKeyboard.scaledPx(base) else base
+        }
+
+    private fun syncHostHeight() {
+        if (lastKeyboardHeightPx <= 0) return
+        pageHost.setTotalHeight(lastKeyboardHeightPx + barSlotHeightPx)
+    }
 
     private val updateWindowViewHeightJob: Job
 
@@ -109,27 +127,32 @@ class InputView(
         bindInstance<ThemeScope> { scope }
         bindInstance<Theme> { scope.theme }
         bindInstance<TrimeInputMethodService> { service }
-        bindInstance<RimeSession> { rime }
+        bindInstance<RimeConnection> { rime }
         bindSingleton { InputBroadcaster() }
+        bindSingleton { FloatingKeyboardDelegate(di) }
         bindSingleton { PopupDelegate(di) }
         bindSingleton { EnterKeyDisplayDelegate(di) }
         bindSingleton { PreeditDelegate(di) }
         bindSingleton { CommonKeyboardActionListener(di) }
-        bindSingleton { BoardWindowManager(di) }
+        bindSingleton { InputHost(di) }
+        bindSingleton<InputPageFactory> { TrimeInputPageFactory(di) }
+        bindSingleton { InputNavigator(di) }
         bindSingleton { InputBarDelegate(di) }
         bindSingleton { CompactCandidateDelegate(di) }
-        bindSingleton { KeyboardWindow(di) }
-        bindSingleton { LiquidWindow(di) }
+        bindSingleton { KeyboardPage(di) }
+        bindSingleton { LiquidPage(di) }
     }
 
     private val broadcaster: InputBroadcaster by instance()
+    private val floatingKeyboard: FloatingKeyboardDelegate by instance()
     private val popup: PopupDelegate by instance()
     private val enterKeyDisplay: EnterKeyDisplayDelegate by instance()
     private val preedit: PreeditDelegate by instance()
-    private val windowManager: BoardWindowManager by instance()
+    private val pageHost: InputHost by instance()
+    private val navigator: InputNavigator by instance()
     private val inputBar: InputBarDelegate by instance()
-    private val keyboardWindow: KeyboardWindow by instance()
-    private val liquidWindow: LiquidWindow by instance()
+    private val keyboardPage: KeyboardPage by instance()
+    private val liquidPage: LiquidPage by instance()
 
     private val candidatesMode by AppPrefs.defaultInstance().candidates.mode
 
@@ -140,9 +163,15 @@ class InputView(
 
     private val keyboardSidePaddingPx: Int
         get() {
+            // The floating card uses the portrait padding and zooms with it.
             val value =
-                if (context.isLandscapeMode()) keyboardSidePaddingLandscape else keyboardSidePadding
-            return dp(value)
+                if (!floatingKeyboard.isActive && context.isLandscapeMode()) {
+                    keyboardSidePaddingLandscape
+                } else {
+                    keyboardSidePadding
+                }
+            val base = dp(value)
+            return if (floatingKeyboard.isActive) floatingKeyboard.scaledPx(base) else base
         }
 
     private var lastAppearanceState = Triple(false, false, false)
@@ -163,21 +192,37 @@ class InputView(
 
     private val keyboardBottomPaddingPx: Int
         get() {
+            // The floating card uses the portrait padding and zooms with it.
             val value =
-                if (context.isLandscapeMode()) keyboardBottomPaddingLandscape else keyboardBottomPadding
-            return dp(value)
+                if (!floatingKeyboard.isActive && context.isLandscapeMode()) {
+                    keyboardBottomPaddingLandscape
+                } else {
+                    keyboardBottomPadding
+                }
+            val base = dp(value)
+            return if (floatingKeyboard.isActive) floatingKeyboard.scaledPx(base) else base
         }
+
+    /** The floating card's chrome height at 100%, before the key area. */
+    private val floatingBaseFixedHeightPx: Int
+        get() = dp(FloatingKeyboardGeometry.DRAG_HANDLE_HEIGHT_DP) +
+            // The limit is computed against the card at 100%, so the bar enters
+            // it unscaled; `barSlotHeightPx` follows the current scale.
+            (if (hideBarByPreference) 0 else dp(inputBar.themedHeight)) +
+            dp(keyboardBottomPadding)
 
     val keyboardView: View
 
     /** Restyles colors after a scheme switch without rebuilding the view tree. */
     fun refreshColors() {
         refreshKeyboardBackground()
+        floatingKeyboard.refreshColors()
         popup.refreshColors()
-        keyboardWindow.refreshColors()
         inputBar.refreshColors()
         preedit.refreshColors()
-        windowManager.refreshColors()
+        // Restyles every page that has a view, including the ones cached below
+        // the current route; a page built later picks up the new scheme itself.
+        pageHost.refreshColors()
     }
 
     /** Samples `keyboard_background` for the current keyboard size. */
@@ -190,18 +235,29 @@ class InputView(
 
     /** Releases the built keyboards that are not currently shown. */
     fun trimMemory() {
-        keyboardWindow.trimCache()
+        keyboardPage.trimCache()
     }
 
     init {
-        // MUST call before any operation
-        val receivers: List<InputBroadcastReceiver> by allInstances()
-        receivers.forEach { broadcaster.addReceiver(it) }
+        floatingKeyboard.initialize()
 
-        windowManager.cacheResidentWindow(keyboardWindow, createView = true)
-        windowManager.cacheResidentWindow(liquidWindow)
-        // show KeyboardWindow by default
-        windowManager.attachWindow(KeyboardWindow)
+        // MUST call before any operation. Pages manage their own subscription:
+        // the host registers them when they are created.
+        val receivers: List<InputBroadcastReceiver> by allInstances()
+        receivers.filterNot { it is InputPage }
+            .forEach { broadcaster.addReceiver(it) }
+
+        pageHost.onPageChanged = { page ->
+            inputBar.bindPage(page)
+            floatingKeyboard.onPageChanged(page)
+            syncHostHeight()
+        }
+        pageHost.barEnabled = !hideBarByPreference
+        // Show the keyboard first: building the bar evaluates the theme's
+        // toolbar actions, which read `KeyboardPage.currentKeyboard`, and that
+        // is only set once the keyboard page builds its view.
+        navigator.start()
+        pageHost.setBar(inputBar.view, dp(inputBar.themedHeight))
 
         keyboardView =
             constraintLayout {
@@ -213,8 +269,8 @@ class InputView(
                     },
                 )
                 add(
-                    inputBar.view,
-                    lParams(matchParent, dp(inputBar.themedHeight)) {
+                    floatingKeyboard.dragHandle,
+                    lParams(matchParent, floatingKeyboard.dragHandleHeight) {
                         topOfParent()
                         centerHorizontally()
                     },
@@ -228,34 +284,46 @@ class InputView(
                     },
                 )
                 add(
-                    leftPaddingSpace,
+                    floatingKeyboard.preeditHost,
+                    lParams(matchParent, wrapContent) {
+                        below(floatingKeyboard.dragHandle)
+                        centerHorizontally()
+                    },
+                )
+                add(
+                    pageHost.view,
                     lParams {
-                        below(inputBar.view)
                         startOfParent()
-                        bottomOfParent()
-                    },
-                )
-                add(
-                    rightPaddingSpace,
-                    lParams {
-                        below(inputBar.view)
                         endOfParent()
-                        bottomOfParent()
-                    },
-                )
-                add(
-                    windowManager.view,
-                    lParams {
-                        below(inputBar.view)
+                        below(floatingKeyboard.preeditHost)
                         above(bottomPaddingSpace)
                     },
                 )
                 add(
                     bottomPaddingSpace,
                     lParams {
-                        startToEndOf(leftPaddingSpace)
-                        endToStartOf(rightPaddingSpace)
+                        startOfParent()
+                        endOfParent()
                         bottomOfParent()
+                    },
+                )
+                add(
+                    floatingKeyboard.heightLimitHint,
+                    lParams(wrapContent, wrapContent) {
+                        below(floatingKeyboard.dragHandle)
+                        centerHorizontally()
+                    },
+                )
+                add(
+                    floatingKeyboard.resizeHandle,
+                    lParams(
+                        floatingKeyboard.resizeHandleSize,
+                        floatingKeyboard.resizeHandleSize,
+                    ) {
+                        // In the top control row, so it never covers a key.
+                        endOfParent()
+                        topOfParent()
+                        marginEnd = floatingKeyboard.cardContentPadding
                     },
                 )
             }
@@ -272,14 +340,11 @@ class InputView(
 
         updateWindowViewHeightJob =
             service.lifecycleScope.launch {
-                keyboardWindow.currentKeyboardHeight.collect {
-                    windowManager.view.updateLayoutParams {
-                        height = it
-                    }
+                keyboardPage.currentKeyboardHeight.collect {
+                    lastKeyboardHeightPx = it
+                    syncHostHeight()
                 }
             }
-
-        updateKeyboardSize()
 
         add(
             preedit.ui.root,
@@ -297,6 +362,16 @@ class InputView(
             },
         )
 
+        floatingKeyboard.attach(this, keyboardView) { updateKeyboardSize() }
+        floatingKeyboard.setOnFloatingScaleChanged { applyFloatingChrome() }
+
+        // Must run after keyboardView has layout params; it may reset the
+        // floating geometry of the card.
+        updateKeyboardSize()
+        // The page area's height is dynamic and must survive the layout params
+        // set when adding the host to this view.
+        syncHostHeight()
+
         add(
             popup.root,
             lParams(matchParent, matchParent) {
@@ -305,46 +380,70 @@ class InputView(
         )
     }
 
-    private fun updateKeyboardSize() {
+    val isFloatingKeyboardActive: Boolean
+        get() = floatingKeyboard.isActive
+
+    fun getFloatingKeyboardBounds(out: Rect): Boolean = floatingKeyboard.getBounds(out)
+
+    /** Re-applies the floating mode after the persisted preference changed. */
+    fun updateFloatingMode() = floatingKeyboard.updateFloatingMode()
+
+    /** Moves the keyboard into a floating window or back. */
+    fun setFloatingMode(floating: Boolean) = floatingKeyboard.setFloatingMode(floating)
+
+    override fun onSizeChanged(
+        w: Int,
+        h: Int,
+        oldw: Int,
+        oldh: Int,
+    ) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        floatingKeyboard.onSizeChanged(w, h, oldw, oldh)
+    }
+
+    private fun updateBottomPaddingMargin() {
+        bottomPaddingSpace.updateLayoutParams<LayoutParams> {
+            // The floating card is lifted above the navigation bar by its own
+            // bottom margin; the docked keyboard reserves the inset here.
+            bottomMargin = if (floatingKeyboard.isActive) 0 else navBarBottomInset
+        }
+    }
+
+    /** Scales the bar and paddings; the keys are rebuilt after the gesture. */
+    private fun applyFloatingChrome() {
+        floatingKeyboard.applyChromeScale()
+        floatingKeyboard.setBaseFixedCardHeight(floatingBaseFixedHeightPx)
+        val inputBarHeight = barSlotHeightPx
+        pageHost.setBarHeight(inputBarHeight)
         bottomPaddingSpace.updateLayoutParams {
             height = keyboardBottomPaddingPx
         }
+        updateBottomPaddingMargin()
         val sidePadding = keyboardSidePaddingPx
-        val unset = LayoutParams.UNSET
-        if (sidePadding == 0) {
-            // hide side padding space views when unnecessary
-            leftPaddingSpace.visibility = View.GONE
-            rightPaddingSpace.visibility = View.GONE
-            windowManager.view.updateLayoutParams<LayoutParams> {
-                startToEnd = unset
-                endToStart = unset
-                startOfParent()
-                endOfParent()
-            }
-        } else {
-            leftPaddingSpace.visibility = View.VISIBLE
-            rightPaddingSpace.visibility = View.VISIBLE
-            leftPaddingSpace.updateLayoutParams {
-                width = sidePadding
-            }
-            rightPaddingSpace.updateLayoutParams {
-                width = sidePadding
-            }
-            windowManager.view.updateLayoutParams<LayoutParams> {
-                startToStart = unset
-                endToEnd = unset
-                startToEndOf(leftPaddingSpace)
-                endToStartOf(rightPaddingSpace)
-            }
-        }
+        // The page content is inset by the side padding; the bar keeps its own
+        // padding so its background still spans the full width.
+        pageHost.setContentPadding(sidePadding, sidePadding)
         preedit.ui.root.setPadding(sidePadding, 0, sidePadding, 0)
         inputBar.view.setPadding(sidePadding, 0, sidePadding, 0)
+        syncHostHeight()
+    }
+
+    private fun updateKeyboardSize() {
+        floatingKeyboard.updatePreeditParent()
+        applyFloatingChrome()
+        inputBar.setFloatingActive(floatingKeyboard.isActive)
+        floatingKeyboard.applyFloatingCollapsedState()
+        if (floatingKeyboard.isActive) {
+            floatingKeyboard.applyFloatingGeometry()
+        } else {
+            floatingKeyboard.resetFloatingGeometry()
+        }
     }
 
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
-        bottomPaddingSpace.updateLayoutParams<LayoutParams> {
-            bottomMargin = getNavBarBottomInset(insets)
-        }
+        dockedBottomInset = getNavBarBottomInset(insets)
+        floatingKeyboard.onApplyWindowInsets(insets, dockedBottomInset)
+        updateBottomPaddingMargin()
         return insets
     }
 
@@ -355,8 +454,21 @@ class InputView(
         updateEnterKeyLabel(info)
         broadcaster.onStartInput(info)
         if (!restarting) {
-            windowManager.attachWindow(KeyboardWindow)
+            navigator.resetTo(InputRoute.Keyboard)
         }
+        // A manual landscape dock only lasts while the card is visible.
+        floatingKeyboard.onInputViewShown()
+    }
+
+    /**
+     * The system back key collapses the expanded candidates instead of hiding
+     * the whole input method. Other pages keep the old behaviour.
+     */
+    fun handleBackPressed(): Boolean = if (navigator.currentRoute is InputRoute.Candidates) navigator.back() else false
+
+    /** Forgets a manual landscape dock once the input view is hidden. */
+    fun onInputViewHidden() {
+        floatingKeyboard.onInputViewHidden()
     }
 
     fun updateEnterKeyLabel(info: EditorInfo) {
@@ -368,7 +480,7 @@ class InputView(
             is RimeMessage.SchemaMessage -> {
                 broadcaster.onRimeSchemaUpdated(it.data)
 
-                windowManager.attachWindow(KeyboardWindow)
+                navigator.resetTo(InputRoute.Keyboard)
             }
 
             is RimeMessage.OptionMessage -> {
@@ -376,8 +488,8 @@ class InputView(
 
                 if (it.data.option == "_liquid_keyboard") {
                     ContextCompat.getMainExecutor(service).execute {
-                        windowManager.attachWindow(LiquidWindow)
-                        liquidWindow.setDataByIndex(0)
+                        navigator.open(InputRoute.Liquid)
+                        liquidPage.setDataByIndex(0)
                     }
                 }
             }
@@ -415,8 +527,12 @@ class InputView(
         // cancel the notification job and clear all broadcast receivers,
         // implies that InputView should not be attached again after detached.
         updateWindowViewHeightJob.cancel()
+        navigator.disposeAll()
         popup.root.removeAllViews()
         broadcaster.clear()
+        // A drag or resize may be interrupted by the window going away; the
+        // next layout must not treat the card as still being changed.
+        floatingKeyboard.onDetachedFromWindow()
         super.onDetachedFromWindow()
     }
 }
