@@ -14,19 +14,14 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.flexbox.FlexboxLayoutManager
 import com.osfans.trime.R
 import com.osfans.trime.core.Candidates
-import com.osfans.trime.daemon.RimeSession
+import com.osfans.trime.daemon.RimeConnection
 import com.osfans.trime.daemon.launchOnReady
 import com.osfans.trime.data.prefs.AppPrefs
 import com.osfans.trime.data.theme.Theme
 import com.osfans.trime.data.theme.ThemeScope
-import com.osfans.trime.ime.bar.InputBarDelegate
-import com.osfans.trime.ime.bar.UnrollButtonStateMachine
 import com.osfans.trime.ime.broadcast.InputBroadcastReceiver
 import com.osfans.trime.ime.candidates.unrolled.decoration.FlexboxVerticalDecoration
 import com.osfans.trime.ime.core.InputView
-import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import org.kodein.di.DI
 import org.kodein.di.DIAware
 import org.kodein.di.instance
@@ -38,10 +33,9 @@ class CompactCandidateDelegate(override val di: DI) :
     DIAware,
     InputBroadcastReceiver {
     private val context: ContextThemeWrapper by instance()
-    private val rime: RimeSession by instance()
+    private val rime: RimeConnection by instance()
     private val scope: ThemeScope by instance()
     private val inputView: InputView by instance()
-    private val bar: InputBarDelegate by instance()
 
     private val theme: Theme
         get() = scope.theme
@@ -70,22 +64,20 @@ class CompactCandidateDelegate(override val di: DI) :
     private var secondLayoutPassNeeded = false
     private var secondLayoutPassDone = false
 
-    private val _unrolledCandidateOffset =
-        MutableSharedFlow<Int>(
-            replay = 1,
-            onBufferOverflow = BufferOverflow.DROP_OLDEST,
-        )
+    private var canExpand = false
 
-    val unrolledCandidateOffset = _unrolledCandidateOffset.asSharedFlow()
+    /**
+     * Whether some candidates are not laid out in the row, i.e. expanding would
+     * show more. Only the unroll button reads it.
+     */
+    var onCanExpandChanged: ((Boolean) -> Unit)? = null
 
-    fun refreshUnrolled(childCount: Int) {
-        _unrolledCandidateOffset.tryEmit(childCount)
-        bar.unrollButtonStateMachine.push(
-            UnrollButtonStateMachine.TransitionEvent.UnrolledCandidatesUpdated,
-            UnrollButtonStateMachine.BooleanKey.UnrolledCandidatesEmpty to
-                (adapter.total == childCount),
-        )
-    }
+    /**
+     * The last bulk the row was given. The expanded page seeds itself from it
+     * instead of reaching into the adapter that the row's RecyclerView holds.
+     */
+    var latestBulk: Candidates.Bulk? = null
+        private set
 
     /** Restyles the compact list after a scheme switch; visible rows re-bind. */
     fun refreshColors() {
@@ -105,11 +97,6 @@ class CompactCandidateDelegate(override val di: DI) :
         }
     }
 
-    fun updateLayoutParams(minWidth: Int, flexGrow: Float) {
-        layoutMinWidth = minWidth
-        layoutFlexGrow = flexGrow
-    }
-
     val layoutManager by lazy {
         object : FlexboxLayoutManager(context) {
             override fun canScrollHorizontally(): Boolean = false
@@ -118,7 +105,7 @@ class CompactCandidateDelegate(override val di: DI) :
 
             override fun onLayoutCompleted(state: RecyclerView.State?) {
                 super.onLayoutCompleted(state)
-                val cnt = this.childCount
+                val cnt = childCount
                 if (secondLayoutPassNeeded) {
                     if (cnt < adapter.itemCount) {
                         // [^2] RecyclerView can't display all candidates
@@ -135,7 +122,9 @@ class CompactCandidateDelegate(override val di: DI) :
                         secondLayoutPassNeeded = false
                     }
                 }
-                refreshUnrolled(cnt)
+                // The row does not scroll, so a candidate that is not laid out
+                // can only be reached through the expanded page.
+                setCanExpand(adapter.itemCount > 0 && adapter.total != cnt)
             }
         }
     }
@@ -174,6 +163,7 @@ class CompactCandidateDelegate(override val di: DI) :
     }
 
     override fun onCandidateListUpdate(data: Candidates.Bulk) {
+        latestBulk = data
         val (total, highlighted, candidates) = data
 
         val maxSpanCount = maxSpanCountPref.getValue()
@@ -203,9 +193,15 @@ class CompactCandidateDelegate(override val di: DI) :
         adapter.updateLayoutParams(layoutMinWidth, layoutFlexGrow)
         adapter.updateCandidates(candidates, total, highlighted)
 
-        // not sure why empty candidates won't trigger `FlexboxLayoutManager#onLayoutCompleted()`
+        // An empty list may not trigger `FlexboxLayoutManager#onLayoutCompleted()`.
         if (candidates.isEmpty()) {
-            refreshUnrolled(0)
+            setCanExpand(false)
         }
+    }
+
+    private fun setCanExpand(value: Boolean) {
+        if (canExpand == value) return
+        canExpand = value
+        onCanExpandChanged?.invoke(value)
     }
 }
