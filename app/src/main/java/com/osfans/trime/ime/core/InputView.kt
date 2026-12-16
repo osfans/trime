@@ -26,6 +26,7 @@ import com.osfans.trime.data.prefs.AppPrefs
 import com.osfans.trime.data.theme.Theme
 import com.osfans.trime.data.theme.ThemeScope
 import com.osfans.trime.ime.bar.InputBarDelegate
+import com.osfans.trime.ime.bar.ui.VoiceBarOverlay
 import com.osfans.trime.ime.broadcast.EnterKeyDisplayDelegate
 import com.osfans.trime.ime.broadcast.InputBroadcastReceiver
 import com.osfans.trime.ime.broadcast.InputBroadcaster
@@ -85,6 +86,7 @@ class InputView(
         imageView {
             scaleType = ImageView.ScaleType.CENTER_CROP
         }
+    private val voiceOverlay = VoiceBarOverlay(service)
     private val placeholderListener = OnClickListener { }
 
     private val prefs = AppPrefs.defaultInstance()
@@ -287,6 +289,13 @@ class InputView(
                         endOfParent()
                         below(floatingKeyboard.preeditHost)
                         above(bottomPaddingSpace)
+                    },
+                )
+                add(
+                    voiceOverlay,
+                    lParams(matchParent, dp(inputBar.themedHeight)) {
+                        below(floatingKeyboard.preeditHost)
+                        centerHorizontally()
                     },
                 )
                 add(
