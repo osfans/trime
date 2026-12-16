@@ -62,14 +62,14 @@ jobs:
           || g++ -O2 -std=c++17 $INC \
             tools/build_predict.cc src/predict_db.cc src/predict_engine.cc \
             -lrime -lglog -lyaml-cpp -lleveldb -lmarisa -lopencc -o /tmp/build_predict
-          /tmp/build_predict predict.db < ci/predict_input.txt
-          ls -lh predict.db
+          /tmp/build_predict "$GITHUB_WORKSPACE/predict.db" < "$GITHUB_WORKSPACE/ci/predict_input.txt"
+          ls -lh "$GITHUB_WORKSPACE/predict.db"
 
       - name: Upload predict db
         uses: actions/upload-artifact@v4
         with:
           name: predict-db
-          path: predict.db
+          path: ${{ github.workspace }}/predict.db
           if-no-files-found: warn
 
       - name: Upload APK
