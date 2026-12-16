@@ -46,7 +46,7 @@ class BackgroundSyncWork(
             lastSyncStatus = rime.runOnReady { syncUserData() }
             lastSyncTime = System.currentTimeMillis()
             if (lastSyncStatus && cloudAutoBackup) {
-                CloudBackup.backup()?.let { Timber.w("Cloud backup failed: %s", it) }
+                CloudBackup.backup(applicationContext)?.let { Timber.w("Cloud backup failed: %s", it) }
             }
             return if (lastSyncStatus) Result.success() else Result.retry()
         } finally {
