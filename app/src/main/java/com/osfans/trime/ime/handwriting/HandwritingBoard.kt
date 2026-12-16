@@ -175,16 +175,60 @@ class HandwritingBoard(
         }
     }
 
-    /** 选择识别语言（ML Kit 的模型按语言下载）。 */
+    /** 手写设置：语言、抬手等待时长。 */
     private fun showConfigDialog() {
+        val delayMs = HandwritingPrefs.recognizeDelay(context)
+        val lang = HandwritingPrefs.languages
+            .firstOrNull { it.first == HandwritingPrefs.languageTag(context) }?.second
+            ?: HandwritingPrefs.languageTag(context)
+        val items = arrayOf(
+            "识别语言：$lang",
+            "抬手等待：${"%.1f".format(delayMs / 1000f)} 秒",
+            "自动上屏：${if (HandwritingPrefs.autoCommit(context)) "开" else "关"}",
+        )
+        AlertDialog.Builder(context)
+            .setTitle("手写设置")
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> showLanguageDialog()
+                    1 -> showDelayDialog()
+                    2 -> {
+                        val next = !HandwritingPrefs.autoCommit(context)
+                        HandwritingPrefs.save(context, HandwritingPrefs.languageTag(context), next)
+                        showHint(if (next) "自动上屏已开" else "自动上屏已关")
+                    }
+                }
+            }
+            .setNegativeButton("关闭", null)
+            .show()
+    }
+
+    private fun showLanguageDialog() {
         val langs = HandwritingPrefs.languages
         val current = langs.indexOfFirst { it.first == HandwritingPrefs.languageTag(context) }.coerceAtLeast(0)
         AlertDialog.Builder(context)
-            .setTitle("手写识别语言")
+            .setTitle("识别语言")
             .setSingleChoiceItems(langs.map { it.second }.toTypedArray(), current) { dialog, which ->
                 HandwritingPrefs.save(context, langs[which].first, HandwritingPrefs.autoCommit(context))
                 dialog.dismiss()
                 showHint("已切换为${langs[which].second}，写个字试试")
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    /** 抬手后等多久再识别；写连笔时调大一点更从容。 */
+    private fun showDelayDialog() {
+        val options = longArrayOf(800L, 1000L, 1500L, 2000L)
+        val labels = options.map { "${"%.1f".format(it / 1000f)} 秒" }.toTypedArray()
+        val current = options.indexOfFirst { it == HandwritingPrefs.recognizeDelay(context) }
+            .let { if (it >= 0) it else 1 }
+        AlertDialog.Builder(context)
+            .setTitle("抬手后等待多久识别")
+            .setSingleChoiceItems(labels, current) { dialog, which ->
+                HandwritingPrefs.saveDelay(context, options[which])
+                dialog.dismiss()
+                showHint("已设为 ${labels[which]}，写个字试试")
             }
             .setNegativeButton("取消", null)
             .show()
