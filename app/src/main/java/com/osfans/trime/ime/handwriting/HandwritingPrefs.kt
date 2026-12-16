@@ -37,7 +37,11 @@ object HandwritingPrefs {
     fun autoCommit(ctx: Context): Boolean = sp(ctx).getBoolean(KEY_AUTO, true)
 
     /** 抬手后等待多久再识别，毫秒。 */
-    fun recognizeDelay(ctx: Context): Long = sp(ctx).getLong(KEY_DELAY, 600L)
+    fun recognizeDelay(ctx: Context): Long = sp(ctx).getLong(KEY_DELAY, 1000L)
+
+    fun saveDelay(ctx: Context, ms: Long) {
+        sp(ctx).edit().putLong(KEY_DELAY, ms).apply()
+    }
 
     fun save(ctx: Context, languageTag: String, autoCommit: Boolean) {
         sp(ctx).edit()
