@@ -93,8 +93,14 @@ class ClipboardEntityUi(
     fun setEntity(
         text: String,
         pinned: Boolean,
+        category: String = "",
+        note: String = "",
     ) {
-        textView.text = text
+        val metadata = buildString {
+            if (category.isNotBlank()) append("[").append(category).append("] ")
+            if (note.isNotBlank()) append(note)
+        }.trim()
+        textView.text = if (metadata.isEmpty()) text else "$metadata\n$text"
         pin.visibility = if (pinned) View.VISIBLE else View.GONE
     }
 
