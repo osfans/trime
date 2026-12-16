@@ -49,7 +49,7 @@ jobs:
       - name: Build predict db
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq librime-dev libboost-all-dev g++ || true
+          sudo apt-get install -y -qq librime-dev libboost-all-dev libgoogle-glog-dev libyaml-cpp-dev libleveldb-dev libmarisa-dev libopencc-dev g++ || true
           cd app/src/main/jni/librime-predict
           DARTS=$(find / -name darts.h 2>/dev/null | head -1)
           echo "darts.h => ${DARTS:-NOT FOUND}"
