@@ -56,7 +56,7 @@ class ClipboardEntityUi(
         textView {
             minLines = 1
             maxLines = 4
-            textSize = 14f
+            textSize = theme.style.keyTextSize
             typeface = theme.fonts.key
             setPaddingDp(8, 4, 4, 4)
             ellipsize = TextUtils.TruncateAt.END
@@ -88,8 +88,12 @@ class ClipboardEntityUi(
                 }
         }
 
+    // The minimum height lives here rather than on the root: the root is a
+    // FrameLayout, which leaves a single match_parent child at its wrapped
+    // height, so one-line entries would sit at the top of the row.
     val layout =
         constraintLayout {
+            minHeight = dp(30)
             add(
                 dragHandle,
                 lParams(dp(26), matchParent) {
@@ -118,7 +122,6 @@ class ClipboardEntityUi(
     override val root =
         GestureFrame(ctx).apply {
             isClickable = true
-            minimumHeight = dp(30)
             background =
                 scope.decorDrawable(
                     "key_back_color",
@@ -126,7 +129,7 @@ class ClipboardEntityUi(
                     dp(theme.style.keyBorder),
                     dp(theme.style.roundCorner),
                 )
-            add(layout, lParams(matchParent, matchParent))
+            add(layout, lParams(matchParent, wrapContent))
             layoutParams = lParams(matchParent, wrapContent)
         }
 
