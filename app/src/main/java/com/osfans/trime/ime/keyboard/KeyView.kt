@@ -8,6 +8,7 @@ package com.osfans.trime.ime.keyboard
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
@@ -21,6 +22,7 @@ import com.osfans.trime.ime.core.TrimeInputMethodService
 import com.osfans.trime.ime.popup.PopupAction
 import com.osfans.trime.ime.popup.PopupDelegate
 import com.osfans.trime.util.sp
+import com.osfans.trime.voice.SherpaVoice
 import splitties.dimensions.dp
 
 @SuppressLint("ClickableViewAccessibility", "ViewConstructor")
@@ -49,6 +51,25 @@ class KeyView(
     }
     private val symbolPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
+    }
+
+    private val voiceIndicatorPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val voiceStateListener: () -> Unit = { postInvalidate() }
+    private val voiceTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
+
+    private val isVoiceKey: Boolean by lazy {
+        voiceBehaviors.any { key.getAction(it)?.code == KeyEvent.KEYCODE_VOICE_ASSIST }
+    }
+    private var voiceIndicatorRegistered = false
+    private val isHoldVoiceKey: Boolean by lazy {
+        key.getAction(KeyBehavior.LONG_CLICK)?.code == KeyEvent.KEYCODE_VOICE_ASSIST
+    }
+    private var voiceHolding = false
+
+    private fun endVoiceHold() {
+        if (!voiceHolding) return
+        voiceHolding = false
+        SherpaVoice.stop()
     }
 
     private var cachedIcon: IconicsDrawable? = null
@@ -82,6 +103,7 @@ class KeyView(
         hasPopup = key.popup.isNotEmpty()
 
         onPress = {
+            if (isVoiceKey) SherpaVoice.warmUp(service.applicationContext)
             if (keyboard.firstPressedKeyIndex == -1) keyboard.firstPressedKeyIndex = id
             setPressedState(true)
             key.getCode(KeyBehavior.CLICK).let { keyboardActionListener.onPress(it) }
@@ -90,6 +112,7 @@ class KeyView(
 
         onRelease = { behavior, isFromLongPress ->
             if (isFromLongPress) {
+                endVoiceHold()
                 if (hasPopup) {
                     val triggerAction = PopupAction.TriggerAction(id)
                     popup.listener.onPopupAction(triggerAction)
@@ -160,6 +183,10 @@ class KeyView(
                 showPopupKeyboard()
             } else if (hasLongPress) {
                 key.getAction(KeyBehavior.LONG_CLICK)?.let {
+                    if (isHoldVoiceKey) {
+                        voiceHolding = true
+                        SherpaVoice.requestHold()
+                    }
                     processKeyAction(it, KeyBehavior.LONG_CLICK)
                     setPressedState(false)
                     dismissPopupPreview()
@@ -174,6 +201,7 @@ class KeyView(
         }
 
         onCancel = {
+            endVoiceHold()
             deletedTextBuffer.clear()
             setPressedState(false)
             dismissPopupPreview()
@@ -258,6 +286,25 @@ class KeyView(
         )
     }
 
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (isVoiceKey) {
+            SherpaVoice.addStateListener(voiceStateListener)
+            SherpaVoice.indicatorAttached(true)
+            voiceIndicatorRegistered = true
+            SherpaVoice.warmUp(service.applicationContext)
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        if (voiceIndicatorRegistered) {
+            SherpaVoice.removeStateListener(voiceStateListener)
+            SherpaVoice.indicatorAttached(false)
+            voiceIndicatorRegistered = false
+        }
+        super.onDetachedFromWindow()
+    }
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val totalWidth = key.width + key.extraWidthLeft + key.extraWidthRight
         val desiredWidth = totalWidth + paddingLeft + paddingRight
@@ -274,23 +321,66 @@ class KeyView(
 
         drawBackground(canvas, key)
 
-        val label = key.getLabel().let {
-            if (it == "enter_labels") keyboardView.labelEnter else it
+        val voiceActive = isVoiceKey && !voiceHolding && SherpaVoice.phase != SherpaVoice.Phase.IDLE
+        if (!voiceActive) {
+            val label = key.getLabel().let {
+                if (it == "enter_labels") keyboardView.labelEnter else it
+            }
+            if (label.isNotEmpty()) drawLabel(canvas, label)
+            val symbol = key.symbolLabel
+            if (symbol.isNotEmpty()) drawSymbol(canvas, symbol)
+            val hint = key.hint
+            if (hint.isNotEmpty()) drawSymbol(canvas, hint, isTop = false)
         }
+        drawVoiceListeningIndicator(canvas)
+    }
 
-        if (label.isNotEmpty()) {
-            drawLabel(canvas, label)
+    private fun drawVoiceListeningIndicator(canvas: Canvas) {
+        val state = SherpaVoice.phase
+        if (!isVoiceKey || voiceHolding || state == SherpaVoice.Phase.IDLE) return
+        val now = android.os.SystemClock.uptimeMillis()
+        val t = (now % 1_600L) / 1_600f
+        val pulse = (0.5f + 0.5f * kotlin.math.sin(t * 2f * Math.PI)).toFloat()
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val accent = Color.rgb(43, 112, 238)
+        if (state == SherpaVoice.Phase.LISTENING) {
+            voiceIndicatorPaint.apply {
+                style = Paint.Style.FILL
+                color = accent
+                alpha = 240
+            }
+            val barW = dp(1.6f)
+            val gap = dp(2.4f)
+            val usable = w * 0.62f
+            val count = ((usable + gap) / (barW + gap)).toInt().coerceAtLeast(9) or 1
+            val total = count * barW + (count - 1) * gap
+            val startX = (w - total) / 2f
+            val mid = (count - 1) / 2f
+            val level = SherpaVoice.level
+            for (i in 0 until count) {
+                val dist = kotlin.math.abs(i - mid) / mid
+                val envelope = 1f - 0.65f * dist * dist
+                val wobble = 0.55f + 0.45f * kotlin.math.abs(
+                    kotlin.math.sin(t * 2f * Math.PI * 2f + i * 0.7f),
+                ).toFloat()
+                val amp = (0.1f + 0.9f * level) * envelope * wobble
+                val barH = maxOf(dp(2.5f), amp * h * 0.56f)
+                val left = startX + i * (barW + gap)
+                val top = (h - barH) / 2f
+                canvas.drawRoundRect(left, top, left + barW, top + barH, barW / 2f, barW / 2f, voiceIndicatorPaint)
+            }
+        } else {
+            voiceTextPaint.apply {
+                color = accent
+                textSize = sp(14f)
+                alpha = (170 + pulse * 85).toInt()
+            }
+            val text = if (state == SherpaVoice.Phase.PREPARING) "准备中…" else "识别中…"
+            val fm = voiceTextPaint.fontMetrics
+            canvas.drawText(text, w / 2f, h / 2f - (fm.ascent + fm.descent) / 2f, voiceTextPaint)
         }
-
-        val symbol = key.symbolLabel
-        if (symbol.isNotEmpty()) {
-            drawSymbol(canvas, symbol)
-        }
-
-        val hint = key.hint
-        if (hint.isNotEmpty()) {
-            drawSymbol(canvas, hint, isTop = false)
-        }
+        postInvalidateDelayed(50L)
     }
 
     private fun drawBackground(canvas: Canvas, k: Key) {
@@ -424,5 +514,16 @@ class KeyView(
                 canvas.drawText(lines[i], centerX, lineY, symbolPaint)
             }
         }
+    }
+    private companion object {
+        val voiceBehaviors = listOf(
+            KeyBehavior.CLICK,
+            KeyBehavior.LONG_CLICK,
+            KeyBehavior.DOUBLE_CLICK,
+            KeyBehavior.SWIPE_UP,
+            KeyBehavior.SWIPE_DOWN,
+            KeyBehavior.SWIPE_LEFT,
+            KeyBehavior.SWIPE_RIGHT,
+        )
     }
 }
