@@ -13,6 +13,7 @@ import android.graphics.Path
 import android.view.MotionEvent
 import android.view.View
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import com.google.mlkit.common.model.DownloadConditions
 import com.google.mlkit.common.model.RemoteModelManager
 import com.google.mlkit.vision.digitalink.DigitalInkRecognition
@@ -59,6 +60,11 @@ class MlKitHandwritingRecognizer(
 
     override suspend fun prepare(): String? {
         val model = model ?: return "ML Kit 不支持的语言：$languageTag"
+        return withTimeoutOrNull(20_000) { doPrepare(model) }
+            ?: "模型准备超时（20 秒）：检查是否能访问 Google 服务"
+    }
+
+    private suspend fun doPrepare(model: DigitalInkRecognitionModel): String? {
         val manager = RemoteModelManager.getInstance()
         val downloaded = suspendCancellableCoroutine { cont ->
             manager.isModelDownloaded(model)
@@ -92,10 +98,12 @@ class MlKitHandwritingRecognizer(
             inkBuilder.addStroke(strokeBuilder.build())
         }
         val ink = inkBuilder.build()
-        return suspendCancellableCoroutine { cont ->
-            client.recognize(ink)
-                .addOnSuccessListener { result -> cont.resume(result.candidates.map { it.text }) }
-                .addOnFailureListener { cont.resumeWithException(it) }
-        }
+        return withTimeoutOrNull(10_000) {
+            suspendCancellableCoroutine { cont ->
+                client.recognize(ink)
+                    .addOnSuccessListener { result -> cont.resume(result.candidates.map { it.text }) }
+                    .addOnFailureListener { cont.resumeWithException(it) }
+            }
+        } ?: emptyList()
     }
 }
