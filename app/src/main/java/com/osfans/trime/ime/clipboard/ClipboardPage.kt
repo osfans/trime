@@ -36,6 +36,7 @@ import org.kodein.di.DI
 import org.kodein.di.instance
 import splitties.views.recyclerview.verticalLayoutManager
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ClipboardPage(di: DI, private val initialTab: Int = 0) : InputPage(di) {
 
     override val route: InputRoute
