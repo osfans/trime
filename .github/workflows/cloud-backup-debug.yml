@@ -44,18 +44,19 @@ jobs:
             -Pandroid.injected.signing.key.password=android
 
 
-      # 顺便生成联想数据库：编译 rime 官方 build_predict 工具，
-      # 用 ci/predict_input.txt（字→字 / 字→词 转移）造出 predict.db。
+      # 顺便生成联想数据库：编译 rime 官方 build_predict 工具。
+      # 依赖：boost（rime/common.h 需要 boost/signals2）、darts.h（rime 的 trie 实现）。
       - name: Build predict db
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq librime-dev g++
+          sudo apt-get install -y -qq librime-dev libboost-all-dev g++ || true
           cd app/src/main/jni/librime-predict
-          g++ -O2 -std=c++17 -I src -I/usr/include -I/usr/include/rime \
+          DARTS=$(find / -name darts.h 2>/dev/null | head -1)
+          echo "darts.h => ${DARTS:-NOT FOUND}"
+          INC="-I src -I /usr/include"
+          if [ -n "$DARTS" ]; then INC="$INC -I$(dirname "$DARTS")"; fi
+          g++ -O2 -std=c++17 $INC \
             tools/build_predict.cc src/predict_db.cc src/predict_engine.cc \
-            -lrime -o /tmp/build_predict \
-          || g++ -O2 -std=c++17 -I src -I/usr/include -I/usr/include/rime \
-            tools/build_predict.cc src/predict_db.cc \
             -lrime -o /tmp/build_predict
           /tmp/build_predict predict.db < ci/predict_input.txt
           ls -lh predict.db
@@ -68,6 +69,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Upload APK
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: trime-cloud-backup-debug
