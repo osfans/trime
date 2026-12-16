@@ -427,9 +427,11 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         // Built keyboards are rebuildable at any time, so any memory pressure is a good
         // moment to drop the ones that are not currently shown.
         inputView?.trimMemory()
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) com.osfans.trime.voice.SherpaVoice.onTrimMemory()
     }
 
     override fun onDestroy() {
+        com.osfans.trime.voice.SherpaVoice.stop()
         InputFeedbackManager.destroy()
         inputView = null
         pendingEditorInfo = null
@@ -752,6 +754,7 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        com.osfans.trime.voice.SherpaVoice.stop()
         Timber.d("onFinishInputView: finishingInput=$finishingInput")
         editorGeneration++
         decorLocationUpdated = false
