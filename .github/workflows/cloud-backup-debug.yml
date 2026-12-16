@@ -58,10 +58,10 @@ jobs:
           # 只编 build_predict + predict_db；predict_engine.cc 会拉进 X11 依赖，用不上
           g++ -O2 -std=c++17 $INC \
             tools/build_predict.cc src/predict_db.cc \
-            -lrime -o /tmp/build_predict \
+            -lrime -lglog -lyaml-cpp -lleveldb -lmarisa -lopencc -o /tmp/build_predict \
           || g++ -O2 -std=c++17 $INC \
             tools/build_predict.cc src/predict_db.cc src/predict_engine.cc \
-            -lrime -o /tmp/build_predict
+            -lrime -lglog -lyaml-cpp -lleveldb -lmarisa -lopencc -o /tmp/build_predict
           /tmp/build_predict predict.db < ci/predict_input.txt
           ls -lh predict.db
 
