@@ -2,6 +2,9 @@ name: Build voice-enabled APK (arm64)
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - work/upstream-adaptation-2026-12-16
 
 permissions:
   contents: read
