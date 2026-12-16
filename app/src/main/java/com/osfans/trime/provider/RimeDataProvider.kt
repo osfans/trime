@@ -60,17 +60,6 @@ class RimeDataProvider : DocumentsProvider() {
             )
 
         private const val SEARCH_RESULTS_LIMIT = 50
-
-        /**
-         * Resolve the documents root from [externalFilesDir].
-         *
-         * Returns null when the external files dir is not ready yet (for example early after reboot).
-         */
-        internal fun resolveDocumentsRoot(externalFilesDir: File?): Pair<File, String>? {
-            val base = externalFilesDir ?: return null
-            val parentPath = base.parent ?: return null
-            return base to "$parentPath${File.separator}"
-        }
     }
 
     private var baseDir: File? = null
@@ -91,10 +80,11 @@ class RimeDataProvider : DocumentsProvider() {
 
     private fun ensureBaseDir(): Boolean {
         if (baseDir != null && docIdPrefix != null) return true
-        val (base, prefix) =
-            resolveDocumentsRoot(context!!.getExternalFilesDir(null)) ?: return false
+        // The external files dir may not be ready yet, for example early after reboot.
+        val base = context!!.getExternalFilesDir(null) ?: return false
+        val parentPath = base.parent ?: return false
         baseDir = base
-        docIdPrefix = prefix
+        docIdPrefix = "$parentPath${File.separator}"
         textFilePaths = Array(TEXT_FILES.size) { base.resolve(TEXT_FILES[it]).absolutePath }
         return true
     }
