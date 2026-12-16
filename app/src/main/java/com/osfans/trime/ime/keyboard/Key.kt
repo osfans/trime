@@ -24,7 +24,7 @@ class Key(
     private val theme: Theme,
     private val keyDef: TextKeyboard.TextKey? = null,
 ) {
-    private val rime get() = RimeDaemon.getFirstSessionOrNull()!!
+    private val rime get() = RimeDaemon.getFirstConnectionOrNull()!!
 
     var index: Int = -1
 
