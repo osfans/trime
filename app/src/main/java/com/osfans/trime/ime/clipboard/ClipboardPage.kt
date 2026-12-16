@@ -9,9 +9,8 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Typeface
 import androidx.lifecycle.lifecycleScope
-import androidx.paging.Pager
-import androidx.paging.PagingConfig
-import androidx.paging.map
+import androidx.recyclerview.widget.ItemTouchHelper
+import androidx.recyclerview.widget.RecyclerView
 import com.osfans.trime.R
 import com.osfans.trime.data.clip.ClipboardHelper
 import com.osfans.trime.data.clip.FavoriteHelper
@@ -27,6 +26,10 @@ import com.osfans.trime.ime.page.InputRoute
 import com.osfans.trime.ui.main.ClipEditActivity
 import com.osfans.trime.util.AppUtils
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.kodein.di.DI
@@ -51,14 +54,14 @@ class ClipboardPage(di: DI, private val initialTab: Int = 0) : InputPage(di) {
     private val clipboardReturnAfterPaste by prefs.clipboardReturnAfterPaste
     private val clipboardMaskSensitive by prefs.clipboardMaskSensitive
 
-    private val clipboardEntitiesPager by lazy {
-        Pager(PagingConfig(pageSize = 16)) { ClipboardHelper.allEntities() }
-    }
-    private val favoriteEntitiesPager by lazy {
-        Pager(PagingConfig(pageSize = 16)) { FavoriteHelper.allEntities() }
-    }
+    private val selectedClipboardCategory = MutableStateFlow("")
+    private val selectedFavoriteCategory = MutableStateFlow("")
     private var clipboardEntitiesSubmitJob: Job? = null
     private var favoriteEntitiesSubmitJob: Job? = null
+    private var clipboardCategoriesJob: Job? = null
+    private var favoriteCategoriesJob: Job? = null
+    private var clipboardTouchHelper: ItemTouchHelper? = null
+    private var favoriteTouchHelper: ItemTouchHelper? = null
 
     private val clipboardEntitiesAdapter by lazy {
         object : ClipboardAdapter(scope, clipboardMaskSensitive) {
@@ -79,6 +82,16 @@ class ClipboardPage(di: DI, private val initialTab: Int = 0) : InputPage(di) {
 
             override fun onEdit(id: Int) {
                 AppUtils.launchClipEdit(context, id, ClipEditActivity.FROM_CLIPBOARD)
+            }
+
+            override fun onEditMeta(item: ClipboardItem) = onEdit(item.id)
+
+            override fun onReorder(updates: List<Pair<Int, Long>>) {
+                service.lifecycleScope.launch { ClipboardHelper.updateSortOrders(updates) }
+            }
+
+            override fun onStartDrag(holder: RecyclerView.ViewHolder) {
+                clipboardTouchHelper?.startDrag(holder)
             }
 
             override fun onShare(item: ClipboardItem) {
@@ -114,6 +127,16 @@ class ClipboardPage(di: DI, private val initialTab: Int = 0) : InputPage(di) {
                 AppUtils.launchClipEdit(context, id, ClipEditActivity.FROM_COLLECTION)
             }
 
+            override fun onEditMeta(item: ClipboardItem) = onEdit(item.id)
+
+            override fun onReorder(updates: List<Pair<Int, Long>>) {
+                service.lifecycleScope.launch { FavoriteHelper.updateSortOrders(updates) }
+            }
+
+            override fun onStartDrag(holder: RecyclerView.ViewHolder) {
+                favoriteTouchHelper?.startDrag(holder)
+            }
+
             override fun onShare(item: ClipboardItem) {
                 launchTextSharing(item.text)
             }
@@ -136,6 +159,7 @@ class ClipboardPage(di: DI, private val initialTab: Int = 0) : InputPage(di) {
                 layoutManager = verticalLayoutManager()
                 adapter = clipboardEntitiesAdapter
             }
+            clipboardTouchHelper = attachDragHelper(clipboardEntitiesAdapter)
         }
     }
 
@@ -145,6 +169,7 @@ class ClipboardPage(di: DI, private val initialTab: Int = 0) : InputPage(di) {
                 layoutManager = verticalLayoutManager()
                 adapter = favoriteEntitiesAdapter
             }
+            favoriteTouchHelper = attachDragHelper(favoriteEntitiesAdapter)
         }
     }
 
@@ -228,17 +253,31 @@ class ClipboardPage(di: DI, private val initialTab: Int = 0) : InputPage(di) {
             clipboardLayout.viewPager.setCurrentItem(initialTab, false)
         }
         clipboardEntitiesSubmitJob = service.lifecycleScope.launch {
-            clipboardEntitiesPager.flow
-                .map { pagingData -> pagingData.map { it.toClipboardItem() } }
-                .collect {
-                    clipboardEntitiesAdapter.submitData(it)
-                }
+            selectedClipboardCategory.flatMapLatest { ClipboardHelper.allEntitiesFlow(it) }
+                .map { list -> list.map { it.toClipboardItem() } }
+                .collect { clipboardEntitiesAdapter.submitList(it) }
         }
         favoriteEntitiesSubmitJob = service.lifecycleScope.launch {
-            favoriteEntitiesPager.flow
-                .map { pagingData -> pagingData.map { it.toClipboardItem() } }
-                .collect {
-                    favoriteEntitiesAdapter.submitData(it)
+            selectedFavoriteCategory.flatMapLatest { FavoriteHelper.allEntitiesFlow(it) }
+                .map { list -> list.map { it.toClipboardItem() } }
+                .collect { favoriteEntitiesAdapter.submitList(it) }
+        }
+        clipboardCategoriesJob = service.lifecycleScope.launch {
+            combine(ClipboardHelper.categoriesFlow(), selectedClipboardCategory) { categories, selected -> categories to selected }
+                .collect { (categories, selected) ->
+                    if (selected.isNotEmpty() && selected !in categories) selectedClipboardCategory.value = ""
+                    clipboardPage.setCategories(categories, selectedClipboardCategory.value, scope.colors.keyTextColor, scope.colors.hilitedCandidateBackColor) {
+                        selectedClipboardCategory.value = it
+                    }
+                }
+        }
+        favoriteCategoriesJob = service.lifecycleScope.launch {
+            combine(FavoriteHelper.categoriesFlow(), selectedFavoriteCategory) { categories, selected -> categories to selected }
+                .collect { (categories, selected) ->
+                    if (selected.isNotEmpty() && selected !in categories) selectedFavoriteCategory.value = ""
+                    favoritePage.setCategories(categories, selectedFavoriteCategory.value, scope.colors.keyTextColor, scope.colors.hilitedCandidateBackColor) {
+                        selectedFavoriteCategory.value = it
+                    }
                 }
         }
     }
@@ -248,6 +287,8 @@ class ClipboardPage(di: DI, private val initialTab: Int = 0) : InputPage(di) {
         favoriteEntitiesAdapter.dismissPopupMenu()
         clipboardEntitiesSubmitJob?.cancel()
         favoriteEntitiesSubmitJob?.cancel()
+        clipboardCategoriesJob?.cancel()
+        favoriteCategoriesJob?.cancel()
     }
 
     override fun refreshColors() {
