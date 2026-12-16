@@ -29,10 +29,10 @@ class CloudBackupSettingsFragment :
             CloudBackup.testConnection()
         }
         addAction(screen, R.string.cloud_backup_now, R.string.cloud_backup_ok) {
-            CloudBackup.backup()
+            CloudBackup.backup(requireContext())
         }
         addAction(screen, R.string.cloud_backup_restore, R.string.cloud_backup_restored) {
-            CloudBackup.restore()
+            CloudBackup.restore(requireContext())
         }
     }
 
