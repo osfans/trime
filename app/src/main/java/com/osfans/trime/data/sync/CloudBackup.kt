@@ -6,7 +6,6 @@
 package com.osfans.trime.data.sync
 
 import android.content.Context
-import com.osfans.trime.TrimeApplication
 import com.osfans.trime.data.prefs.AppPrefs
 import java.io.File
 import java.io.FileInputStream
@@ -44,20 +43,19 @@ object CloudBackup {
         password = cloud.appPassword.getValue(),
     )
 
-    private fun localDir(): File =
-        File(TrimeApplication.getInstance().getExternalFilesDir(null), "rime")
+    private fun localDir(context: Context): File =
+        File(context.applicationContext.getExternalFilesDir(null), "rime")
 
     fun testConnection(): String? {
         if (!isConfigured()) return "请先填写服务器地址、帐号与应用密码"
         return client().test()
     }
 
-    fun backup(): String? {
+    fun backup(context: Context): String? {
         if (!isConfigured()) return "请先填写服务器地址、帐号与应用密码"
-        val dir = localDir()
+        val dir = localDir(context)
         if (!dir.isDirectory) return "找不到用户目录：${dir.absolutePath}"
 
-        val context = TrimeApplication.getInstance()
         val zip = File(context.cacheDir, REMOTE_FILE)
         zip.delete()
         runCatching { pack(dir, zip) }.getOrElse {
@@ -79,11 +77,11 @@ object CloudBackup {
         return error
     }
 
-    fun restore(): String? {
+    fun restore(context: Context): String? {
         if (!isConfigured()) return "请先填写服务器地址、帐号与应用密码"
         val stream = client().get("$REMOTE_DIR/$REMOTE_FILE")
             ?: return "云端还没有备份文件，先做一次备份"
-        val dir = localDir()
+        val dir = localDir(context)
         if (!dir.exists() && !dir.mkdirs()) return "无法创建用户目录：${dir.absolutePath}"
         return runCatching {
             unpack(stream, dir)
