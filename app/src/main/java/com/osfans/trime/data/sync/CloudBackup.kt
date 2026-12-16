@@ -27,7 +27,7 @@ object CloudBackup {
     private const val REMOTE_DIR = "trime"
     private const val REMOTE_FILE = "trime-userdata.zip"
     private const val MAX_ENTRY_BYTES = 32L * 1024 * 1024
-    private const val SKIP_DIRS = arrayOf("build", ".git")
+    private val SKIP_DIRS = arrayOf("build", ".git")
 
     private val cloud get() = AppPrefs.defaultInstance().cloud
 
