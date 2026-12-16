@@ -60,8 +60,18 @@ class MlKitHandwritingRecognizer(
 
     override suspend fun prepare(): String? {
         val model = model ?: return "ML Kit 不支持的语言：$languageTag"
-        return withTimeoutOrNull(20_000) { doPrepare(model) }
-            ?: "模型准备超时（20 秒）：检查是否能访问 Google 服务"
+        // 先快速查本地：查得到就直接用，查不到也不再死等网络。
+        // 模型文件一般在 files/mlkit_digital_ink_recognition 下，离线可用。
+        val ready = withTimeoutOrNull(6_000) {
+            suspendCancellableCoroutine { cont ->
+                RemoteModelManager.getInstance().isModelDownloaded(model)
+                    .addOnSuccessListener { cont.resume(it) }
+                    .addOnFailureListener { cont.resume(false) }
+            }
+        } ?: false
+        if (ready) return null
+        // 本地没有：给一次下载机会，但失败不阻塞后续识别
+        return withTimeoutOrNull(15_000) { doPrepare(model) } ?: null
     }
 
     private suspend fun doPrepare(model: DigitalInkRecognitionModel): String? {
