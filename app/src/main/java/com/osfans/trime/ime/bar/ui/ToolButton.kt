@@ -22,7 +22,8 @@ import com.osfans.trime.data.theme.ThemeScope
 import com.osfans.trime.data.theme.model.ToolBar
 import com.osfans.trime.ime.core.AutoScaleTextView
 import com.osfans.trime.ime.keyboard.GestureFrame
-import com.osfans.trime.ime.keyboard.KeyboardWindow
+import com.osfans.trime.ime.keyboard.KeyboardPage
+import com.osfans.trime.util.styledFloat
 import splitties.dimensions.dp
 import splitties.views.dsl.core.add
 import splitties.views.dsl.core.imageView
@@ -96,7 +97,7 @@ class ToolButton(context: Context, private val scope: ThemeScope) : GestureFrame
         } else {
             singleStyle = fg.style
         }
-        actionLabel = keyAction.getLabel(KeyboardWindow.currentKeyboard)
+        actionLabel = keyAction.getLabel(KeyboardPage.currentKeyboard)
 
         val padding = dp(fg.padding)
         image.padding = padding
@@ -171,6 +172,11 @@ class ToolButton(context: Context, private val scope: ThemeScope) : GestureFrame
         image.imageResource = src
         label.isVisible = false
         image.isVisible = true
+    }
+
+    override fun setEnabled(enabled: Boolean) {
+        super.setEnabled(enabled)
+        alpha = if (enabled) 1f else styledFloat(android.R.attr.disabledAlpha)
     }
 
     fun updateStyle(option: String, enabled: Boolean) {
