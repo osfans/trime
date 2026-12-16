@@ -43,6 +43,30 @@ jobs:
             -Pandroid.injected.signing.key.alias=androiddebugkey \
             -Pandroid.injected.signing.key.password=android
 
+
+      # 顺便生成联想数据库：编译 rime 官方 build_predict 工具，
+      # 用 ci/predict_input.txt（字→字 / 字→词 转移）造出 predict.db。
+      - name: Build predict db
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq librime-dev g++
+          cd app/src/main/jni/librime-predict
+          g++ -O2 -std=c++17 -I src -I/usr/include -I/usr/include/rime \
+            tools/build_predict.cc src/predict_db.cc src/predict_engine.cc \
+            -lrime -o /tmp/build_predict \
+          || g++ -O2 -std=c++17 -I src -I/usr/include -I/usr/include/rime \
+            tools/build_predict.cc src/predict_db.cc \
+            -lrime -o /tmp/build_predict
+          /tmp/build_predict predict.db < ci/predict_input.txt
+          ls -lh predict.db
+
+      - name: Upload predict db
+        uses: actions/upload-artifact@v4
+        with:
+          name: predict-db
+          path: predict.db
+          if-no-files-found: warn
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
