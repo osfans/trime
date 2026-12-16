@@ -86,7 +86,7 @@ class KeyAction(
         AppPrefs.defaultInstance().keyboard.hookShiftSymbol
     }
 
-    private val rime get() = RimeDaemon.getFirstSessionOrNull()!!
+    private val rime get() = RimeDaemon.getFirstConnectionOrNull()!!
 
     // 获取空格键的schemaName，处理初始化时可能为空的情况
     private fun getSpaceKeySchemaName(): String = rime.run {
