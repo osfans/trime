@@ -18,7 +18,7 @@ import com.mikepenz.iconics.utils.sizeDp
 import com.osfans.trime.data.theme.Theme
 import com.osfans.trime.data.theme.ThemeScope
 import com.osfans.trime.ime.core.AutoScaleTextView
-import com.osfans.trime.ime.keyboard.KeyboardWindow
+import com.osfans.trime.ime.keyboard.KeyboardPage
 import com.osfans.trime.ime.keyboard.isIconFont
 import com.osfans.trime.ime.keyboard.toIconName
 import splitties.dimensions.dp
@@ -195,7 +195,7 @@ class PopupKeyboardUi(
             if (label.length == 1 && label[0].code < 128) {
                 label
             } else {
-                theme.resolveAction(label).getLabel(KeyboardWindow.currentKeyboard)
+                theme.resolveAction(label).getLabel(KeyboardPage.currentKeyboard)
             }
 
         PopupKeyUi(displayLabel)
