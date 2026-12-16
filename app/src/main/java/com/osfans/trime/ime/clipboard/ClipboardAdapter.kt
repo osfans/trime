@@ -88,7 +88,7 @@ abstract class ClipboardAdapter(
         val item = getItem(position) ?: return
         with(holder.ui) {
             refreshColors()
-            setEntity(excerptText(item.text, item.mask && maskSensitive), item.pinned)
+            setEntity(excerptText(item.text, item.mask && maskSensitive), item.pinned, item.category, item.note)
             root.setOnClickListener {
                 onPaste(item)
             }
