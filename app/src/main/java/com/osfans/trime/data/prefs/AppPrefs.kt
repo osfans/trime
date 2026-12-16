@@ -50,6 +50,7 @@ class AppPrefs(
     val candidates = Candidates(shared).register()
     val clipboard = Clipboard(shared).register()
     val advanced = Advanced(shared).register()
+    val cloud = Cloud(shared).register()
 
     @Keep
     private val onSharedPreferenceChangeListener =
@@ -79,6 +80,44 @@ class AppPrefs(
                     before accessing the default preferences.
                 """.trimIndent(),
             )
+    }
+
+    class Cloud(
+        shared: SharedPreferences,
+    ) : PreferenceDelegateOwner(shared, R.string.cloud_backup) {
+        companion object {
+            const val CLOUD_SERVER_URL = "cloud_server_url"
+            const val CLOUD_USERNAME = "cloud_username"
+            const val CLOUD_APP_PASSWORD = "cloud_app_password"
+            const val CLOUD_AUTO_BACKUP = "cloud_auto_backup"
+        }
+
+        val serverUrl = editText(
+            R.string.cloud_backup_url,
+            CLOUD_SERVER_URL,
+            "https://dav.jianguoyun.com/dav/",
+            R.string.cloud_backup_url_hint,
+        )
+
+        val username = editText(
+            R.string.cloud_backup_user,
+            CLOUD_USERNAME,
+            "",
+            R.string.cloud_backup_user_hint,
+        )
+
+        val appPassword = editText(
+            R.string.cloud_backup_password,
+            CLOUD_APP_PASSWORD,
+            "",
+            R.string.cloud_backup_password_hint,
+        )
+
+        val autoBackup = switch(
+            R.string.cloud_backup_auto,
+            CLOUD_AUTO_BACKUP,
+            false,
+        )
     }
 
     class Internal(
@@ -487,6 +526,7 @@ class AppPrefs(
                 floatingKeyboard,
                 candidates,
                 clipboard,
+                cloud,
             ).forEach { category ->
                 category.preferenceDelegates.forEach {
                     it.value.putValueTo(this@edit)

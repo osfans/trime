@@ -272,4 +272,18 @@
     <string name="candidates_backspace">Backspace</string>
     <string name="candidates_page_up">Previous page of candidates</string>
     <string name="candidates_page_down">Next page of candidates</string>
+    <string name="cloud_backup">Cloud backup</string>
+    <string name="cloud_backup_url">WebDAV server URL</string>
+    <string name="cloud_backup_url_hint">Jianguoyun: https://dav.jianguoyun.com/dav/</string>
+    <string name="cloud_backup_user">Account</string>
+    <string name="cloud_backup_user_hint">Jianguoyun email</string>
+    <string name="cloud_backup_password">App password</string>
+    <string name="cloud_backup_password_hint">Create one in Jianguoyun (Security → Add app)</string>
+    <string name="cloud_backup_auto">Auto backup after each sync</string>
+    <string name="cloud_backup_test">Test connection</string>
+    <string name="cloud_backup_now">Back up now</string>
+    <string name="cloud_backup_restore">Restore from cloud</string>
+    <string name="cloud_backup_ok">Done</string>
+    <string name="cloud_backup_restored">Restored, redeploy to take effect</string>
+    <string name="cloud_backup_failed">Failed: %1$s</string>
 </resources>

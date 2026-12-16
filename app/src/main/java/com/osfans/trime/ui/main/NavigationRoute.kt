@@ -13,6 +13,7 @@ import com.osfans.trime.R
 import com.osfans.trime.ui.main.settings.AdvancedSettingsFragment
 import com.osfans.trime.ui.main.settings.CandidatesSettingsFragment
 import com.osfans.trime.ui.main.settings.ClipboardSettingsFragment
+import com.osfans.trime.ui.main.settings.CloudBackupSettingsFragment
 import com.osfans.trime.ui.main.settings.GeneralSettingsFragment
 import com.osfans.trime.ui.main.settings.KeyboardSettingsFragment
 import com.osfans.trime.ui.main.settings.ProfileSettingsFragment
@@ -59,6 +60,9 @@ sealed class NavigationRoute : Parcelable {
     data object Developer : NavigationRoute()
 
     @Serializable
+    data object CloudBackup : NavigationRoute()
+
+    @Serializable
     data object About : NavigationRoute()
 
     @Serializable
@@ -102,6 +106,9 @@ sealed class NavigationRoute : Parcelable {
             }
             fragment<DeveloperFragment, Developer> {
                 label = ctx.getString(R.string.developer)
+            }
+            fragment<CloudBackupSettingsFragment, CloudBackup> {
+                label = ctx.getString(R.string.cloud_backup)
             }
             fragment<AboutFragment, About> {
                 label = ctx.getString(R.string.about)

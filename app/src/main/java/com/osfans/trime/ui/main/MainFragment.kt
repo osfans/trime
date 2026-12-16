@@ -88,6 +88,11 @@ class MainFragment : PaddingPreferenceFragment() {
                     NavigationRoute.Clipboard,
                 )
                 addDestinationPreference(
+                    R.string.cloud_backup,
+                    R.drawable.ic_baseline_sync_24,
+                    NavigationRoute.CloudBackup,
+                )
+                addDestinationPreference(
                     R.string.advanced,
                     R.drawable.ic_baseline_more_horiz_24,
                     NavigationRoute.Advanced,

@@ -268,4 +268,18 @@
     <string name="candidates_backspace">退格</string>
     <string name="candidates_page_up">上一页候选</string>
     <string name="candidates_page_down">下一页候选</string>
+    <string name="cloud_backup">云备份</string>
+    <string name="cloud_backup_url">WebDAV 服务器地址</string>
+    <string name="cloud_backup_url_hint">坚果云填 https://dav.jianguoyun.com/dav/</string>
+    <string name="cloud_backup_user">帐号</string>
+    <string name="cloud_backup_user_hint">坚果云登录邮箱</string>
+    <string name="cloud_backup_password">应用密码</string>
+    <string name="cloud_backup_password_hint">在坚果云「安全选项 → 添加应用」生成</string>
+    <string name="cloud_backup_auto">每次同步后自动备份</string>
+    <string name="cloud_backup_test">测试连接</string>
+    <string name="cloud_backup_now">立即备份</string>
+    <string name="cloud_backup_restore">从云端恢复</string>
+    <string name="cloud_backup_ok">完成</string>
+    <string name="cloud_backup_restored">恢复完成，请重新部署</string>
+    <string name="cloud_backup_failed">失败：%1$s</string>
 </resources>
