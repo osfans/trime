@@ -16,7 +16,16 @@ import com.osfans.trime.util.yamlListOf
 import com.osfans.trime.util.yamlMapOf
 import com.osfans.trime.util.yamlScalarOf
 
-/** Normalizes legacy theme options in memory; source YAML is never rewritten. */
+/**
+ * Normalizes the small set of legacy theme options that have a direct modern
+ * equivalent. This runs only on the in-memory tree; deployed/source YAML files
+ * are never rewritten.
+ *
+ * Old themes also use top-level height, round_corner, and colors mappings as
+ * YAML anchor tables. Those are authoring helpers, not runtime settings, so
+ * they are removed after YAML aliases have already been resolved. Scalar
+ * height/round_corner values, in contrast, are migrated to style.
+ */
 internal object LegacyThemeCompatibility {
     private val actionFields = setOf("action", "long_press_action")
 
@@ -35,14 +44,21 @@ internal object LegacyThemeCompatibility {
                 }
                 root.remove(sourceKey)
             } else if (value.mapping != null) {
+                // Legacy themes use these mappings to declare YAML anchors.
                 root.remove(sourceKey)
             }
         }
 
         migrateRootScalar("height", "key_height")
         migrateRootScalar("round_corner", "round_corner")
+
+        // These are common anchor tables in older Trime themes, not runtime
+        // configuration sections. Any aliases have already been resolved.
         if (root["colors"]?.mapping != null) root.remove("colors")
 
+        // Settings with a clear one-to-one mapping to the current renderer.
+        // long_text_font is a supported legacy field on GeneralStyle, so it is
+        // deliberately retained rather than being confused with popup_font.
         val marginX = style.remove("margin_x")
         if (marginX != null) {
             if ("keyboard_padding_left" !in style) style["keyboard_padding_left"] = marginX
@@ -55,7 +71,11 @@ internal object LegacyThemeCompatibility {
             if ("keyboard_padding_land_bottom" !in style) style["keyboard_padding_land_bottom"] = marginY
             rewriteStyle = true
         }
+
         if (rewriteStyle) root["style"] = yamlMapOf(style)
+
+        // The pre-2025 liquid keyboard used a toolbar action with this name;
+        // clipboard is now a separate window and has a dedicated action.
         root["tool_bar"]?.let { root["tool_bar"] = normalizeToolbarActions(it) }
         return yamlMapOf(root)
     }
@@ -70,7 +90,9 @@ internal object LegacyThemeCompatibility {
                 }
             }.toMap(),
         )
+
         is YamlList -> yamlListOf(*node.items.map(::normalizeToolbarActions).toTypedArray())
+
         else -> node
     }
 }
