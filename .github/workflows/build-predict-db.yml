@@ -1,0 +1,45 @@
+name: Build predict db
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Install rime dev
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y librime-dev cmake g++
+
+      - name: Build predict tool
+        run: |
+          cd app/src/main/jni/librime-predict
+          ls src
+          g++ -O2 -std=c++17 -I src -I/usr/include -I/usr/include/rime \
+            tools/build_predict.cc src/predict_db.cc src/predict_engine.cc \
+            -lrime -o /tmp/build_predict || \
+          g++ -O2 -std=c++17 -I src -I/usr/include -I/usr/include/rime \
+            tools/build_predict.cc src/predict_db.cc \
+            -lrime -o /tmp/build_predict
+
+      - name: Generate predict.db
+        run: |
+          /tmp/build_predict predict.db < ci/predict_input.txt
+          ls -lh predict.db
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: predict-db
+          path: predict.db
+          if-no-files-found: error
