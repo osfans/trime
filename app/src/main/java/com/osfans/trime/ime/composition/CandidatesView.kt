@@ -21,7 +21,7 @@ import androidx.core.graphics.component4
 import com.osfans.trime.core.Candidates
 import com.osfans.trime.core.CompositionProto
 import com.osfans.trime.core.RimeMessage
-import com.osfans.trime.daemon.RimeSession
+import com.osfans.trime.daemon.RimeConnection
 import com.osfans.trime.daemon.launchOnReady
 import com.osfans.trime.data.prefs.AppPrefs
 import com.osfans.trime.data.theme.ThemeScope
@@ -48,7 +48,7 @@ import kotlin.math.roundToInt
 @SuppressLint("ViewConstructor")
 class CandidatesView(
     service: TrimeInputMethodService,
-    rime: RimeSession,
+    rime: RimeConnection,
     scope: ThemeScope,
 ) : BaseInputView(service, rime, scope) {
     private val ctx = context.withTheme(android.R.style.Theme_DeviceDefault_Settings)
