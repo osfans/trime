@@ -13,7 +13,6 @@ import com.osfans.trime.core.Rime
 import com.osfans.trime.core.RimeApi
 import com.osfans.trime.core.RimeLifecycle
 import com.osfans.trime.core.RimeMessage
-import com.osfans.trime.core.data.UserDataManager
 import com.osfans.trime.core.lifecycleScope
 import com.osfans.trime.core.whenReady
 import com.osfans.trime.ui.main.LogActivity
@@ -34,9 +33,9 @@ import kotlin.concurrent.withLock
 /**
  * Manage the singleton instance of [Rime]
  *
- * To use rime, client should call [createSession] to obtain a [RimeSession],
- * and call [destroySession] on client destroyed. Client should not leak the instance of [RimeApi],
- * and must use [RimeSession] to access rime functionalities.
+ * To use rime, client should call [connect] to obtain a [RimeConnection],
+ * and call [disconnect] on client destroyed. Client should not leak the instance of [RimeApi],
+ * and must use [RimeConnection] to access rime functionalities.
  *
  * The instance of [Rime] always exists,but whether the dispatcher runs and callback works depend on clients, i.e.
  * if no clients are connected, [Rime.finalize] will be called.
@@ -50,15 +49,15 @@ object RimeDaemon {
 
     private val rimeImpl by lazy { object : RimeApi by realRime {} }
 
-    private val sessions = mutableMapOf<String, RimeSession>()
+    private val connections = mutableMapOf<String, RimeConnection>()
 
     private val lock = ReentrantLock()
 
-    private fun establish(name: String) = object : RimeSession {
-        private inline fun <T> ensureEstablished(block: () -> T) = if (name in sessions) {
+    private fun establish(name: String) = object : RimeConnection {
+        private inline fun <T> ensureEstablished(block: () -> T) = if (name in connections) {
             block()
         } else {
-            throw IllegalStateException("Session $name is not established")
+            throw IllegalStateException("Connection $name is not established")
         }
 
         override fun <T> run(block: suspend RimeApi.() -> T): T = ensureEstablished {
@@ -83,12 +82,7 @@ object RimeDaemon {
             get() = realRime.lifecycle.lifecycleScope
     }
 
-    private fun tryStartRimeLocked(): Boolean {
-        if (realRime.lifecycle.currentState != RimeLifecycle.State.STOPPED) {
-            return true
-        }
-        return realRime.startup()
-    }
+    private fun tryStartRimeLocked(): Boolean = realRime.lifecycle.currentState != RimeLifecycle.State.STOPPED || realRime.startup()
 
     /**
      * Start Rime if a previous attempt was refused because its preconditions were not
@@ -106,7 +100,7 @@ object RimeDaemon {
         if (realRime.lifecycle.currentState != RimeLifecycle.State.STOPPED) {
             return@withLock true
         }
-        if (sessions.isEmpty()) {
+        if (connections.isEmpty()) {
             return@withLock false
         }
         tryStartRimeLocked().also {
@@ -114,9 +108,9 @@ object RimeDaemon {
         }
     }
 
-    fun createSession(name: String): RimeSession = lock.withLock {
-        if (name in sessions) {
-            return@withLock sessions.getValue(name)
+    fun connect(name: String): RimeConnection = lock.withLock {
+        if (name in connections) {
+            return@withLock connections.getValue(name)
         }
         if (realRime.lifecycle.currentState == RimeLifecycle.State.STOPPED) {
             Timber.d("RimeDaemon start rime")
@@ -124,26 +118,26 @@ object RimeDaemon {
                 Timber.w("Rime startup refused; retrying when an input session starts")
             }
         }
-        val session = establish(name)
-        sessions[name] = session
-        return@withLock session
+        val connection = establish(name)
+        connections[name] = connection
+        return@withLock connection
     }
 
-    fun destroySession(name: String): Unit = lock.withLock {
-        if (name !in sessions) {
+    fun disconnect(name: String): Unit = lock.withLock {
+        if (name !in connections) {
             return
         }
-        sessions -= name
-        if (sessions.isEmpty()) {
+        connections -= name
+        if (connections.isEmpty()) {
             Timber.d("RimeDaemon stop rime")
             realRime.finalize()
         }
     }
 
     /**
-     * Reuse a session for remote service
+     * Reuse a connection for remote service
      */
-    fun getFirstSessionOrNull() = sessions.firstNotNullOfOrNull { it.value }
+    fun getFirstConnectionOrNull() = connections.firstNotNullOfOrNull { it.value }
 
     private var restartId = 0
 
@@ -169,7 +163,7 @@ object RimeDaemon {
     }
 
     /**
-     * Restart Rime instance to deploy while keep the session
+     * Restart Rime instance to deploy while keep the connection
      */
     fun restartRime(fullCheck: Boolean = false) = lock.withLock {
         val id = restartId++
