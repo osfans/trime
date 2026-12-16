@@ -4,14 +4,7 @@
 
 package com.osfans.trime.util
 
-import com.charleskorn.kaml.AmbiguousQuoteStyle
-import com.charleskorn.kaml.AnchorsAndAliases
-import com.charleskorn.kaml.MultiLineStringStyle
-import com.charleskorn.kaml.PolymorphismStyle
-import com.charleskorn.kaml.SequenceStyle
-import com.charleskorn.kaml.SingleLineStringStyle
-import com.charleskorn.kaml.Yaml
-import com.charleskorn.kaml.YamlConfiguration
+import com.osfans.trime.data.theme.ThemeYaml
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
@@ -20,42 +13,8 @@ import kotlinx.serialization.Serializable
 
 class YamlTest :
     BehaviorSpec({
-        val kaml = Yaml(
-            configuration = YamlConfiguration(
-                /* encodeDefaults = */
-                true,
-                /* strictMode = */
-                false,
-                /* extensionDefinitionPrefix = */
-                null,
-                /* polymorphismStyle = */
-                PolymorphismStyle.Tag,
-                /* polymorphismPropertyName = */
-                "type",
-                /* encodingIndentationSize = */
-                2,
-                /* breakScalarsAt = */
-                80,
-                /* sequenceStyle = */
-                SequenceStyle.Block,
-                /* singleLineStringStyle = */
-                SingleLineStringStyle.DoubleQuoted,
-                /* multiLineStringStyle = */
-                MultiLineStringStyle.DoubleQuoted,
-                /* ambiguousQuoteStyle = */
-                AmbiguousQuoteStyle.DoubleQuoted,
-                /* sequenceBlockIndent = */
-                0,
-                /* anchorsAndAliases = */
-                AnchorsAndAliases.Permitted(maxAliasCount = 1000u),
-                /* yamlNamingStrategy = */
-                null,
-                /* codePointLimit = */
-                10 * 1024 * 1024,
-                /* decodeEnumCaseInsensitive = */
-                false,
-            ),
-        )
+        // The parser themes actually use, so these checks describe production.
+        val kaml = ThemeYaml.parser
 
         fun node(yaml: String) = kaml.parseToYamlNode(yaml)["key"]!!
         fun isNull(yaml: String): Boolean = node(yaml).isNull
