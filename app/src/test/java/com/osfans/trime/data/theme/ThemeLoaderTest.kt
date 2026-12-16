@@ -4,7 +4,6 @@
 
 package com.osfans.trime.data.theme
 
-import android.util.Log
 import com.charleskorn.kaml.YamlNode
 import com.osfans.trime.util.mapping
 import com.osfans.trime.util.pairs
@@ -27,7 +26,7 @@ class ThemeLoaderTest :
             return { id -> map[id]?.let(::node) }
         }
 
-        fun theme(yaml: String): Theme = ThemeLoader.decodeSource("theme", node(yaml)) { null }
+        fun theme(yaml: String): Theme = ThemeTestSupport.decodeSource("theme", node(yaml)) { null }
 
         val source = node(
             """
@@ -46,7 +45,7 @@ class ThemeLoaderTest :
 
             Then("the injected patch wins over the resource") {
                 val patched = ThemeLoader.applyCustomPatch("theme", source)
-                val patchedTheme = ThemeLoader.decodeSource(
+                val patchedTheme = ThemeTestSupport.decodeSource(
                     "theme",
                     patched,
                     resources("theme.custom" to "patch:\n  name: patched\n"),
@@ -70,7 +69,7 @@ class ThemeLoaderTest :
 
             Then("a .schema resource is patched through its matching .custom file") {
                 val patched = ThemeLoader.applyCustomPatch("sometheme.schema", source)
-                ThemeLoader.decodeSource(
+                ThemeTestSupport.decodeSource(
                     "sometheme.schema",
                     patched,
                     resources("sometheme.custom" to "patch:\n  name: patched\n"),
@@ -79,7 +78,7 @@ class ThemeLoaderTest :
 
             Then("a patch that is not a mapping is refused") {
                 shouldThrow<ThemeDslExpander.UnsupportedDsl> {
-                    ThemeLoader.decodeSource(
+                    ThemeTestSupport.decodeSource(
                         "theme",
                         ThemeLoader.applyCustomPatch("theme", source),
                         resources("theme.custom" to "patch: [name, other]\n"),
@@ -94,12 +93,12 @@ class ThemeLoaderTest :
 
             Then("a missing custom file leaves the resource untouched") {
                 val patched = ThemeLoader.applyCustomPatch("theme", source)
-                ThemeLoader.decodeSource("theme", patched) { null }.name shouldBe "base"
+                ThemeTestSupport.decodeSource("theme", patched) { null }.name shouldBe "base"
             }
 
             Then("a custom file without a patch node leaves the resource untouched") {
                 val patched = ThemeLoader.applyCustomPatch("theme", source)
-                val patchedTheme = ThemeLoader.decodeSource(
+                val patchedTheme = ThemeTestSupport.decodeSource(
                     "theme",
                     patched,
                     resources("theme.custom" to "name: other\n"),
@@ -243,7 +242,7 @@ class ThemeLoaderTest :
                         __include: sharedkeyboard.yaml:/letter
                     """.trimIndent(),
                 )
-                val decoded = ThemeLoader.decodeSource(
+                val decoded = ThemeTestSupport.decodeSource(
                     "theme",
                     source,
                     resources("sharedkeyboard" to "letter:\n  name: shared\n  ascii_mode: 1\n  keys: [{click: a}]\n"),
@@ -257,24 +256,6 @@ class ThemeLoaderTest :
         }
 
         Given("theme diagnostics") {
-            /** Collects the lines the loader logs, one per finding. */
-            class CollectingTree(val lines: MutableList<String>) : Timber.Tree() {
-                override fun log(
-                    priority: Int,
-                    tag: String?,
-                    message: String,
-                    t: Throwable?,
-                ) {
-                    val level =
-                        when (priority) {
-                            Log.INFO -> "I"
-                            Log.WARN -> "W"
-                            else -> "?"
-                        }
-                    lines += "$level $message"
-                }
-            }
-
             val lines = mutableListOf<String>()
             val tree = CollectingTree(lines)
             beforeTest { Timber.plant(tree) }
