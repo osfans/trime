@@ -157,18 +157,6 @@ object ThemeLoader {
         return ThemeLoadResult.Success(themeId, theme, findings)
     }
 
-    /**
-     * Expands [node] with [loadResource] and decodes the result. Kept separate
-     * from the file lookup so tests can feed fixture resources.
-     */
-    internal fun decodeSource(
-        themeId: String,
-        node: YamlNode,
-        loadResource: (String) -> YamlNode?,
-    ): Theme = ThemeYaml.parser.decodeFromYamlNode(
-        LegacyThemeCompatibility.normalize(expandSource(themeId, node, loadResource)),
-    )
-
     /** Applies the supported DSL subset to [node] and returns its root mapping. */
     private fun expandSource(
         themeId: String,
