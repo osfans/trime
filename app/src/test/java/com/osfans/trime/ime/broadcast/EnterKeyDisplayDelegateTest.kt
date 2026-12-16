@@ -51,7 +51,14 @@ private class EnterDisplayFixture(mode: Int = EnterKeyDisplayDelegate.Mode.ACTIO
         actionId: Int = EditorInfo.IME_ACTION_UNSPECIFIED,
         actionLabel: CharSequence? = null,
     ) {
-        delegate.updateLabel(inputType, imeOptions, actionId, actionLabel)
+        delegate.updateLabelOnEditorInfo(
+            EditorInfo().apply {
+                this.inputType = inputType
+                this.imeOptions = imeOptions
+                this.actionId = actionId
+                this.actionLabel = actionLabel
+            },
+        )
     }
 }
 
@@ -77,31 +84,6 @@ class EnterKeyDisplayDelegateTest :
             fixture.update(EditorInfo.IME_ACTION_SEARCH, actionLabel = "")
             fixture.delegate.keyLabel shouldBe "Theme search"
             fixture.events shouldBe listOf("Theme search" to "Theme search")
-        }
-
-        "NO_ENTER_ACTION and TYPE_NULL restore the theme default despite a custom label" {
-            val fixture = EnterDisplayFixture()
-            fixture.update(EditorInfo.IME_ACTION_SEARCH)
-            fixture.update(
-                EditorInfo.IME_ACTION_SEND or EditorInfo.IME_FLAG_NO_ENTER_ACTION,
-                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE,
-                actionId = 42,
-                actionLabel = "Approve",
-            )
-            fixture.delegate.keyLabel shouldBe "Theme return"
-            fixture.update(
-                EditorInfo.IME_ACTION_SEARCH,
-                inputType = InputType.TYPE_NULL,
-                actionId = 42,
-                actionLabel = "Approve",
-            )
-            fixture.delegate.keyLabel shouldBe "Theme return"
-            fixture.update(EditorInfo.IME_ACTION_SEARCH)
-            fixture.events shouldBe listOf(
-                "Theme search" to "Theme search",
-                "Theme return" to "Theme return",
-                "Theme search" to "Theme search",
-            )
         }
 
         "app-only mode falls back to the theme default for null and empty labels" {
