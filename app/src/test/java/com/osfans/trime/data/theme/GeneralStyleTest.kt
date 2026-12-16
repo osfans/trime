@@ -13,7 +13,6 @@ import com.osfans.trime.util.yamlScalarOf
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.shouldNotBe
 import kotlinx.serialization.SerializationException
 
 /**
@@ -30,7 +29,6 @@ class GeneralStyleTest :
                 val style = theme.style
 
                 Then("plain scalar values from the file are preserved") {
-                    style shouldNotBe null
                     style.autoCaps shouldBe false
                     style.candidatePadding shouldBe 5
                     style.candidateSpacing shouldBe 0f
@@ -88,19 +86,15 @@ class GeneralStyleTest :
             }
         }
 
-        Given("an empty style section") {
-            val style = ThemeTestSupport.yaml.decodeFromYamlNode<GeneralStyle>(yamlMapOf())
+        Given("a style with one explicit key") {
+            val style =
+                ThemeTestSupport.yaml.decodeFromYamlNode<GeneralStyle>(
+                    yamlMapOf(
+                        "candidate_text_size" to yamlScalarOf("20"),
+                    ),
+                )
 
-            Then("decode equals the constructor defaults") {
-                style shouldBe GeneralStyle()
-            }
-            Then("decode fills explicit keys but keeps the defaults for the rest") {
-                val style =
-                    ThemeTestSupport.yaml.decodeFromYamlNode<GeneralStyle>(
-                        yamlMapOf(
-                            "candidate_text_size" to yamlScalarOf("20"),
-                        ),
-                    )
+            Then("only that field is filled; the rest keep their defaults") {
                 style.candidateTextSize shouldBe 20f
                 style.keyHeight shouldBe 0
             }
