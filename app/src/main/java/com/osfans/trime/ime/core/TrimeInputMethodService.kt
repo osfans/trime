@@ -10,6 +10,7 @@ import android.app.Dialog
 import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
+import android.graphics.Rect
 import android.graphics.RectF
 import android.inputmethodservice.InputMethodService
 import android.os.Build
@@ -39,8 +40,8 @@ import com.osfans.trime.core.KeyValue
 import com.osfans.trime.core.RimeApi
 import com.osfans.trime.core.RimeKeyMapping
 import com.osfans.trime.core.RimeMessage
+import com.osfans.trime.daemon.RimeConnection
 import com.osfans.trime.daemon.RimeDaemon
-import com.osfans.trime.daemon.RimeSession
 import com.osfans.trime.data.prefs.AppPrefs
 import com.osfans.trime.data.prefs.PreferenceDelegate
 import com.osfans.trime.data.prefs.PreferenceDelegateProvider
@@ -48,8 +49,9 @@ import com.osfans.trime.data.theme.ColorManager
 import com.osfans.trime.data.theme.ThemeManager
 import com.osfans.trime.data.theme.ThemeScope
 import com.osfans.trime.ime.composition.CandidatesView
-import com.osfans.trime.ime.keyboard.InputFeedbackManager
+import com.osfans.trime.ime.feedback.InputFeedbackManager
 import com.osfans.trime.receiver.RimeIntentReceiver
+import com.osfans.trime.util.PackageNameCache
 import com.osfans.trime.util.any
 import com.osfans.trime.util.findSectionFrom
 import com.osfans.trime.util.forceShowSelf
@@ -70,7 +72,7 @@ import timber.log.Timber
 /** [輸入法][InputMethodService]主程序  */
 
 open class TrimeInputMethodService : LifecycleInputMethodService() {
-    private lateinit var rime: RimeSession
+    private lateinit var rime: RimeConnection
     private val jobs = Channel<Job>(capacity = Channel.UNLIMITED)
 
     private val prefs = AppPrefs.defaultInstance()
@@ -86,6 +88,9 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
      * session without asking again, which is exactly how the IME comes up after a reboot.
      */
     private var inputViewDeferred = false
+
+    /** Bumped per editor; a view start queued for an older editor is dropped. */
+    private var editorGeneration = 0
 
     /**
      * Editor state that [onStartInputView] could not hand to [InputView.startInput]
@@ -104,6 +109,8 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         }
     }
     private val rimeIntentReceiver = RimeIntentReceiver()
+
+    private val pkgNameCache = PackageNameCache(this)
 
     private var lastCommittedText: String = ""
 
@@ -132,6 +139,18 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
     private val recreateCandidatesViewListener =
         PreferenceDelegateProvider.OnChangeListener {
             themeScope?.let { replaceCandidateView(it) }
+        }
+
+    /**
+     * The floating keyboard is switched in place, so the view does not have to
+     * be rebuilt when the portrait preference changes.
+     */
+    @Keep
+    private val floatingKeyboardListener =
+        PreferenceDelegate.OnChangeListener<Boolean> { _, _ ->
+            ContextCompat.getMainExecutor(this).execute {
+                inputView?.updateFloatingMode()
+            }
         }
 
     @Keep
@@ -173,6 +192,33 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
      */
     fun postRimeJob(block: suspend RimeApi.() -> Unit) = postJob(rime.lifecycleScope) { rime.runOnReady(block) }
 
+    /**
+     * Client app of an editor, or null while the state is shared: no session
+     * then belongs to an app, so nothing about the editor is inspected.
+     */
+    private fun resolvePackageName(info: EditorInfo): String? {
+        if (!prefs.general.sharedInputState.getValue().isPerApp()) return null
+        val uid = currentInputBinding?.uid ?: 0
+        val pkgName = info.packageName?.takeIf { it.isNotEmpty() }
+            ?: pkgNameCache.forUid(uid)?.takeIf { it.isNotEmpty() }
+            ?: "uid:$uid"
+        return pkgName
+    }
+
+    private fun startInputView(
+        info: EditorInfo,
+        restarting: Boolean,
+    ) {
+        val view = inputView
+        if (view != null) {
+            view.startInput(info, restarting)
+        } else {
+            // The deferred view is still missing; keep the state so the editor
+            // layout can be replayed once it exists.
+            pendingEditorInfo = info
+        }
+    }
+
     private suspend fun updateRimeOption(api: RimeApi) {
         try {
             api.setRuntimeOption("soft_cursor", prefs.keyboard.useSoftCursor.getValue()) // 軟光標
@@ -196,7 +242,7 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
     }
 
     override fun onCreate() {
-        rime = RimeDaemon.createSession(javaClass.name)
+        rime = RimeDaemon.connect(javaClass.name)
         lifecycleScope.launch {
             jobs.consumeEach { it.join() }
         }
@@ -208,6 +254,7 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         recreateInputViewPrefs.forEach {
             it.registerOnChangeListener(recreateInputViewListener)
         }
+        prefs.floatingKeyboard.portraitFloat.registerOnChangeListener(floatingKeyboardListener)
         prefs.candidates.registerOnChangeListener(recreateCandidatesViewListener)
         // ensure theme and color managers are initialized after rime is ready
         lifecycleScope.launch {
@@ -246,20 +293,22 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
                 it.data.let msg@{
                     if (it.isVirtual) {
                         when (it.value.value) {
-                            RimeKeyMapping.RimeKey_Return ->
-                                if (it.modifiers.isReturnChord()) {
+                            RimeKeyMapping.RimeKey_Return -> {
+                                val modifiers = it.modifiers
+                                if (modifiers.shift || modifiers.ctrl || modifiers.alt || modifiers.meta) {
                                     sendDownUpKeyEvent(
                                         it.value.keyCode,
-                                        it.modifiers.metaState or meta(
-                                            alt = it.modifiers.alt,
-                                            shift = it.modifiers.shift,
-                                            ctrl = it.modifiers.ctrl,
-                                            meta = it.modifiers.meta,
+                                        modifiers.metaState or meta(
+                                            alt = modifiers.alt,
+                                            shift = modifiers.shift,
+                                            ctrl = modifiers.ctrl,
+                                            meta = modifiers.meta,
                                         ),
                                     )
                                 } else {
                                     handleReturnKey()
                                 }
+                            }
 
                             else -> {
                                 val keyCode = it.value.keyCode
@@ -390,12 +439,13 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         recreateInputViewPrefs.forEach {
             it.unregisterOnChangeListener(recreateInputViewListener)
         }
+        prefs.floatingKeyboard.portraitFloat.unregisterOnChangeListener(floatingKeyboardListener)
         prefs.candidates.unregisterOnChangeListener(recreateCandidatesViewListener)
         ThemeManager.removeOnChangedListener(onThemeChangeListener)
         ColorManager.removeOnChangedListener(onColorChangeListener)
         super.onDestroy()
         unregisterReceiver(rimeIntentReceiver)
-        RimeDaemon.destroySession(javaClass.name)
+        RimeDaemon.disconnect(javaClass.name)
     }
 
     private fun handleReturnKey() {
@@ -429,10 +479,13 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
     private val decorLocationInt = intArrayOf(0, 0)
     private var decorLocationUpdated = false
 
+    /** The back key collapsed the expanded candidates, so its release is ours too. */
+    private var backKeyConsumed = false
+
     private fun updateDecorLocation() {
         contentSize[0] = contentView.width.toFloat()
         contentSize[1] =
-            if (inputDeviceManager.useVirtualKeyboard) {
+            if (inputDeviceManager.useVirtualKeyboard && inputView?.isFloatingKeyboardActive != true) {
                 inputViewLocation[1].toFloat()
             } else {
                 contentView.height.toFloat()
@@ -529,10 +582,43 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
     }
 
     private val inputViewLocation = intArrayOf(0, 0)
+    private val floatingKeyboardBounds = Rect()
+
+    val isFloatingKeyboardActive: Boolean
+        get() = inputView?.isFloatingKeyboardActive == true
+
+    /**
+     * Re-evaluates the IME window insets. A floating keyboard moves without
+     * changing the window size, so a layout pass is needed for the system to
+     * pick up the new touchable region.
+     */
+    fun requestInputViewInsetsUpdate() {
+        decorLocationUpdated = false
+        inputView?.requestLayout()
+    }
+
+    fun requestFloatingMode(floating: Boolean) {
+        inputView?.setFloatingMode(floating)
+    }
 
     override fun onComputeInsets(outInsets: Insets) {
-        if (inputDeviceManager.useVirtualKeyboard) {
-            inputView?.keyboardView?.getLocationInWindow(inputViewLocation)
+        val view = inputView
+        val hasFloatingBounds =
+            inputDeviceManager.useVirtualKeyboard &&
+                view?.getFloatingKeyboardBounds(floatingKeyboardBounds) == true &&
+                !floatingKeyboardBounds.isEmpty
+        if (hasFloatingBounds) {
+            // The card is an overlay: reporting no covered area keeps the app
+            // from panning while the card is dragged. Only the card and any
+            // visible popup are touchable.
+            outInsets.apply {
+                contentTopInsets = decorView.height
+                visibleTopInsets = decorView.height
+                touchableInsets = Insets.TOUCHABLE_INSETS_REGION
+                touchableRegion.set(floatingKeyboardBounds)
+            }
+        } else if (inputDeviceManager.useVirtualKeyboard) {
+            view?.keyboardView?.getLocationInWindow(inputViewLocation)
             outInsets.apply {
                 contentTopInsets = inputViewLocation[1]
                 visibleTopInsets = inputViewLocation[1]
@@ -593,8 +679,11 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
     ) {
         composingText = ""
         Timber.d("onStartInput: restarting=$restarting")
+        editorGeneration++
         val isNullType = attribute.inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_NULL
+        val pkgName = resolvePackageName(attribute)
         postRimeJob {
+            activateSession(pkgName)
             if (restarting) {
                 // when input restarts in the same editor, clear previous composition
                 clearComposition()
@@ -634,13 +723,23 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         val (useVirtualKeyboard, useCandidatesView) =
             inputDeviceManager.evaluateOnStartInputView(attribute, this)
         if (useVirtualKeyboard) {
-            val view = inputView
-            if (view != null) {
-                view.startInput(attribute, restarting)
+            val pkgName = resolvePackageName(attribute)
+            if (rime.run { isSessionPending(pkgName) && isReady }) {
+                // [InputView.startInput] reads the active session (it picks the
+                // keyboard by schema), so it must not run before the switch. The
+                // switch is repeated here because [attribute] need not name the
+                // same app as the one [onStartInput] saw, especially in browsers.
+                // While rime is not ready the queue is parked, so start now
+                // instead of leaving the window empty.
+                val generation = editorGeneration
+                postRimeJob {
+                    activateSession(pkgName)
+                    withContext(Dispatchers.Main) {
+                        if (generation == editorGeneration) startInputView(attribute, restarting)
+                    }
+                }
             } else {
-                // The deferred view is still missing; keep the state so it can be
-                // replayed (including the layout the editor asks for) once it exists.
-                pendingEditorInfo = attribute
+                startInputView(attribute, restarting)
             }
         }
         if (useCandidatesView) {
@@ -658,7 +757,9 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
     override fun onFinishInputView(finishingInput: Boolean) {
         Timber.d("onFinishInputView: finishingInput=$finishingInput")
         com.osfans.trime.voice.SherpaVoice.stop()
+        editorGeneration++
         decorLocationUpdated = false
+        inputView?.onInputViewHidden()
         inputView?.dismissCandidateActionMenu()
         candidatesView?.dismissCandidateActionMenu()
         inputDeviceManager.onFinishInputView()
@@ -823,6 +924,10 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         keyCode: Int,
         event: KeyEvent,
     ): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_BACK && inputView?.handleBackPressed() == true) {
+            backKeyConsumed = true
+            return true
+        }
         if (inputDeviceManager.evaluateOnKeyDown(event, this)) {
             decorLocationUpdated = false
             forceShowSelf()
@@ -833,7 +938,14 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
     override fun onKeyUp(
         keyCode: Int,
         event: KeyEvent,
-    ): Boolean = forwardKeyEvent(event) || super.onKeyUp(keyCode, event)
+    ): Boolean {
+        // Rime must not see a release whose press was consumed above.
+        if (keyCode == KeyEvent.KEYCODE_BACK && backKeyConsumed) {
+            backKeyConsumed = false
+            return true
+        }
+        return forwardKeyEvent(event) || super.onKeyUp(keyCode, event)
+    }
 
     // Added in API level 14, deprecated in 29
     // it's needed because editors still use it even on API 36
@@ -1086,9 +1198,3 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         showingDialog = dialog
     }
 }
-
-/**
- * A virtual Return carrying shift, control, alt, or meta is a key chord and is
- * forwarded with the modifier keys. Caps Lock or Num Lock alone is not.
- */
-internal fun KeyModifiers.isReturnChord(): Boolean = shift || ctrl || alt || meta
