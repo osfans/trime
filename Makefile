@@ -3,7 +3,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 mainDir=app/src/main
-resDir=$(mainDir)/res
 jniDir=$(mainDir)/jni
 
 ifdef ComSpec
@@ -16,7 +15,7 @@ endif
 
 
 .PHONY: all clean build debug check spotlessCheck spotlessApply clang-format-lint clang-format style-lint \
-style-apply patch-apply release install translate ndk android
+style-apply patch-apply release install cmake-version tag
 
 all: release
 
@@ -39,6 +38,9 @@ spotlessApply:
 
 cmake-format:
 	cmake-format -i app/src/main/jni/cmake/*.cmake app/src/main/jni/CMakeLists.txt
+
+cmake-version:
+	@sed -n 's/.*DEFAULT_CMAKE = "\([^"]*\)".*/cmake-version=\1/p' build-logic/convention/src/main/kotlin/Versions.kt
 
 # Currently we are using clang-format version 22.1.8
 clang-format-lint:
@@ -69,32 +71,16 @@ reuse:
 	# checkout ignore file
 	git checkout gradlew gradlew.bat gradle/* CHANGELOG.md
 
-# generate changlog
+# generate changelog
 cliff:
-	git-cliff -o CHANGELOG.md
+	git-cliff -o CHANGELOG.md $(if $(TAG),--tag $(TAG))
 
-TRANSLATE=$(resDir)/values-zh-rCN/strings.xml
+# create the release changelog commit and tag
+tag:
+	./script/tag.sh
+
 release: patch-apply
 	$(GRADLEW) :app:assembleRelease
 
 install: release
 	$(GRADLEW) installRelease
-
-$(TRANSLATE): $(resDir)/values-zh-rTW/strings.xml
-	@echo "translate traditional to simple Chinese: $@"
-	@mkdir -p $(resDir)/values-zh-rCN
-	@opencc -c tw2sp -i $< -o $@
-
-translate: $(TRANSLATE)
-
-ndk:
-	(cd $(mainDir); ndk-build)
-
-android:
-	cmake -Bbuild-$@ -H$(jniDir)\
-		-DCMAKE_SYSTEM_NAME=Android \
-		-DCMAKE_ANDROID_STL_TYPE=c++_static \
-		-DCMAKE_SYSTEM_VERSION=14 \
-		-DCMAKE_ANDROID_NDK_TOOLCHAIN_VERSION=clang \
-		-DCMAKE_ANDROID_ARCH_ABI=armeabi
-	${MAKE} -C build-$@ rime_jni
