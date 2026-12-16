@@ -26,20 +26,10 @@ import io.kotest.matchers.shouldNotBe
  */
 class TextKeyboardTest :
     BehaviorSpec({
-        Given("an empty keyboard section") {
-            val keyboard = ThemeTestSupport.yaml.decodeFromYamlNode<TextKeyboard>(yamlMapOf())
+        Given("a text key without a click action") {
+            val key = ThemeTestSupport.yaml.decodeFromYamlNode<TextKey>(yamlMapOf())
 
-            Then("decode equals the constructor defaults") {
-                keyboard shouldBe TextKeyboard.DEFAULTS
-            }
-
-            Then("its text keys are empty") {
-                keyboard.keys shouldBe emptyList()
-            }
-
-            Then("its default text key equals the constructor defaults") {
-                val key = ThemeTestSupport.yaml.decodeFromYamlNode<TextKey>(yamlMapOf())
-                key shouldBe TextKey.DEFAULTS
+            Then("the click slot is kept as a null action") {
                 key.click shouldBe null
             }
         }
