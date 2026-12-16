@@ -28,4 +28,6 @@ sealed interface InputRoute {
     data object Switches : InputRoute
 
     data object Candidates : InputRoute
+
+    data object Handwriting : InputRoute
 }
