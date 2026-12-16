@@ -183,6 +183,7 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
                     "liquid_keyboard" -> handleLiquidKeyboard(arg)
                     "menu_keyboard" -> navigator.open(InputRoute.Switches)
                     "clipboard_window" -> handleClipboardWindow(arg)
+                    "handwriting" -> navigator.open(InputRoute.Handwriting)
                     "set_color_scheme" -> handleColorScheme(arg)
                     "set_theme" -> handleTheme(arg)
                     "broadcast" -> service.sendBroadcast(Intent(arg))
