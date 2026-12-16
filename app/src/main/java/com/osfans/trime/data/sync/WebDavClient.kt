@@ -51,7 +51,9 @@ class WebDavClient(
         val conn = open("", "GET")
         val code = conn.responseCode
         conn.disconnect()
-        if (code in 200..299 || code == 207) null else describe(code, "GET")
+        // 2xx 正常；403/404 表示认证已通过、只是不接受对目录的 GET，
+        // 坚果云对目录 GET 一律回 403，这里按「连接成功」处理。
+        if (code in 200..299 || code == 207 || code == 403 || code == 404) null else describe(code, "GET")
     }.getOrElse { it.message ?: it.javaClass.simpleName }
 
     fun put(path: String, stream: InputStream, length: Int): String? = runCatching {
