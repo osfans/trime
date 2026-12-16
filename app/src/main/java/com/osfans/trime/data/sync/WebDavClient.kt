@@ -13,7 +13,7 @@ import java.net.URL
 /**
  * 极简 WebDAV 客户端。
  *
- * 只实现云备份需要的四个动作（PROPFIND / MKCOL / PUT / GET），鉴权走 Basic Auth，
+ * 只用 GET / PUT 两个标准方法（Android 的 HttpURLConnection 不接受 PROPFIND/MKCOL），
  * 正好对得上坚果云的「帐号 + 应用密码」：服务器地址 https://dav.jianguoyun.com/dav/ 。
  * 所有方法返回 null 表示成功，非 null 是给用户看的一行错误。
  */
@@ -40,27 +40,19 @@ class WebDavClient(
         }
     }
 
-    /** 探测根目录，null 表示帐号可用。 */
+    /**
+     * 探测根目录，null 表示帐号可用。
+     *
+     * 只能用 GET：Android 的 HttpURLConnection 会校验方法名，PROPFIND / MKCOL 这类
+     * WebDAV 扩展方法在 setRequestMethod 阶段就抛 ProtocolException，所以这里改用
+     * 对根目录发一次 GET —— 401/403 照样能区分是密码错还是没权限。
+     */
     fun test(): String? = runCatching {
-        val conn = open("", "PROPFIND")
-        conn.setRequestProperty("Depth", "0")
+        val conn = open("", "GET")
         val code = conn.responseCode
         conn.disconnect()
-        if (code in 200..299) null else describe(code, "PROPFIND")
+        if (code in 200..299 || code == 207) null else describe(code, "GET")
     }.getOrElse { it.message ?: it.javaClass.simpleName }
-
-    /** 逐级创建目录；已存在（405）视为成功。 */
-    fun ensureDirectory(vararg segments: String): String? {
-        var path = ""
-        for (segment in segments) {
-            path = if (path.isEmpty()) segment else "$path/$segment"
-            val conn = open(path, "MKCOL")
-            val code = runCatching { conn.responseCode }.getOrDefault(-1)
-            conn.disconnect()
-            if (code !in 200..299 && code != 405) return describe(code, "MKCOL $path")
-        }
-        return null
-    }
 
     fun put(path: String, stream: InputStream, length: Int): String? = runCatching {
         val conn = open(path, "PUT")
