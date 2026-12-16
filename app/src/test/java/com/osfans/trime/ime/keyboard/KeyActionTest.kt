@@ -17,11 +17,6 @@ import io.kotest.matchers.shouldBe
  */
 class KeyActionTest :
     BehaviorSpec({
-        // The Android key-name lookup is a platform call that throws when not
-        // mocked; the Rime key table is the path under test.
-        beforeTest { KeyCode.androidKeyNameToCode = { 0 } }
-        afterSpec { KeyCode.androidKeyNameToCode = KeyCode.defaultAndroidKeyNameToCode }
-
         val presetKeys = ThemeTestSupport.decodeBuiltinTheme("trime.yaml").presetKeys
 
         fun plain(token: String) = KeyAction(KeyActionToken.Plain(token), presetKeys)
