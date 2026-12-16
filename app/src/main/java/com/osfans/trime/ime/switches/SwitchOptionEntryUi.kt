@@ -6,6 +6,7 @@
 package com.osfans.trime.ime.switches
 
 import android.content.Context
+import android.graphics.Color
 import android.graphics.Typeface
 import android.icu.text.BreakIterator
 import android.os.Build
@@ -13,6 +14,9 @@ import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
+import androidx.core.graphics.ColorUtils
+import com.osfans.trime.data.theme.ColorKey
+import com.osfans.trime.data.theme.ColorTable
 import com.osfans.trime.data.theme.Theme
 import com.osfans.trime.data.theme.ThemeScope
 import com.osfans.trime.ime.core.AutoScaleTextView
@@ -74,8 +78,17 @@ class SwitchOptionEntryUi(
         textView {
             textSize = 12f
             gravity = gravityCenter
-            setTextColor(scope.colors.keyTextColor)
+            setTextColor(labelColor())
         }
+
+    // Only the icon sits on key_back_color. The caption below it sits on the keyboard.
+    private fun labelColor(): Int {
+        val text = scope.colors.keyTextColor
+        val background = scope.colorTable?.get(ColorKey.KEYBOARD_BACKGROUND) as? ColorTable.Value.Color ?: return text
+        if (Color.alpha(background.argb) != 255 || Color.alpha(text) != 255) return text
+        if (ColorUtils.calculateContrast(text, background.argb) >= 4.5) return text
+        return if (ColorUtils.calculateContrast(Color.BLACK, background.argb) >= 4.5) Color.BLACK else Color.WHITE
+    }
 
     override val root =
         object : GestureFrame(ctx) {
@@ -125,7 +138,7 @@ class SwitchOptionEntryUi(
                 ctx.dp(theme.style.keyBorder),
                 ctx.dp(theme.style.roundCorner),
             )
-        label.setTextColor(scope.colors.keyTextColor)
+        label.setTextColor(labelColor())
     }
 
     fun setEntry(entry: SwitchOptionEntry) {
