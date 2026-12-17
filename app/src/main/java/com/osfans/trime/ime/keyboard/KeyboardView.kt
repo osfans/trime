@@ -8,6 +8,7 @@ package com.osfans.trime.ime.keyboard
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
+import android.view.View
 import android.view.View.MeasureSpec
 import android.widget.FrameLayout
 import androidx.constraintlayout.widget.ConstraintLayout
@@ -24,11 +25,12 @@ class KeyboardView(
     context: Context,
     private val theme: Theme,
     private val keyboard: Keyboard,
-    val popup: PopupDelegate,
-    val service: TrimeInputMethodService,
+    override val popup: PopupDelegate,
+    override val service: TrimeInputMethodService,
     private val keyboardActionListener: KeyboardActionListener,
     private val enterKeyDisplay: EnterKeyDisplayDelegate,
-) : FrameLayout(context) {
+) : FrameLayout(context),
+    KeyViewHost {
     private val layoutResult = keyboard.computeLayout()
 
     private val keyContainer =
@@ -38,15 +40,15 @@ class KeyboardView(
 
     private val keys get() = keyboard.keys
 
-    internal val labelEnter: String
+    override val labelEnter: String
         get() = enterKeyDisplay.keyLabel
-    internal val keyTextSize = theme.style.keyTextSize
-    internal val keyLongTextSize = theme.style.keyLongTextSize.takeIf { it > 0 } ?: keyTextSize
-    internal val symbolTextSize = theme.style.symbolTextSize.takeIf { it > 0 } ?: keyTextSize
-    internal val popupOnKeyPress by AppPrefs.defaultInstance().keyboard.popupOnKeyPress
-    internal val hookShiftArrow: Boolean by AppPrefs.defaultInstance().keyboard.hookShiftArrow
-    internal val hideKeySymbol: Boolean by AppPrefs.defaultInstance().keyboard.hideKeySymbol
-    internal val hideKeyHint: Boolean by AppPrefs.defaultInstance().keyboard.hideKeyHint
+    override val keyTextSize = theme.style.keyTextSize
+    override val keyLongTextSize = theme.style.keyLongTextSize.takeIf { it > 0 } ?: keyTextSize
+    override val symbolTextSize = theme.style.symbolTextSize.takeIf { it > 0 } ?: keyTextSize
+    override val popupOnKeyPress by AppPrefs.defaultInstance().keyboard.popupOnKeyPress
+    override val hookShiftArrow: Boolean by AppPrefs.defaultInstance().keyboard.hookShiftArrow
+    override val hideKeySymbol: Boolean by AppPrefs.defaultInstance().keyboard.hideKeySymbol
+    override val hideKeyHint: Boolean by AppPrefs.defaultInstance().keyboard.hideKeyHint
 
     private var mCellWidth = 0
     private var mCellHeight = 0
@@ -72,12 +74,15 @@ class KeyboardView(
             key.extraWidthLeft = geometry.extraWidthLeft
             key.extraWidthRight = geometry.extraWidthRight
             key.edgeFlags = geometry.edgeFlags
-            keyContainer.addView(createKeyView(geometry.index, key))
+            keyContainer.addView(createKeyView(key))
         }
     }
 
-    private fun createKeyView(index: Int, key: Key): KeyView = KeyView(context, theme, key, keyboard, this, keyboardActionListener).apply {
-        id = index
+    private fun createKeyView(key: Key): KeyView = KeyView(context, theme, key, keyboard, this, keyboardActionListener).apply {
+        // Never use the key index as a view id: index 0 aliases
+        // ConstraintLayout.LayoutParams.PARENT_ID. The index is carried by
+        // Key.index instead (set in buildKeyViews).
+        id = View.generateViewId()
 
         val totalWidth = key.width + key.extraWidthLeft + key.extraWidthRight
         layoutParams =
@@ -111,7 +116,7 @@ class KeyboardView(
         super.onDraw(canvas)
     }
 
-    fun invalidateAllKeys() {
+    override fun invalidateAllKeys() {
         keyContainer.children.forEach { it.invalidate() }
     }
 

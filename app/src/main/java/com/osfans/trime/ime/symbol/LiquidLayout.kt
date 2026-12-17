@@ -6,13 +6,23 @@ package com.osfans.trime.ime.symbol
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.view.View
 import android.widget.FrameLayout
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.view.setPadding
+import com.osfans.trime.data.prefs.AppPrefs
 import com.osfans.trime.data.theme.Theme
 import com.osfans.trime.data.theme.ThemeScope
+import com.osfans.trime.data.theme.model.KeyActionToken
 import com.osfans.trime.data.theme.model.LiquidKeyboard
+import com.osfans.trime.data.theme.model.TextKeyboard
+import com.osfans.trime.ime.broadcast.EnterKeyDisplayDelegate
+import com.osfans.trime.ime.core.TrimeInputMethodService
 import com.osfans.trime.ime.keyboard.CommonKeyboardActionListener
+import com.osfans.trime.ime.keyboard.KeyView
+import com.osfans.trime.ime.keyboard.KeyViewHost
+import com.osfans.trime.ime.keyboard.Keyboard
+import com.osfans.trime.ime.popup.PopupDelegate
 import splitties.dimensions.dp
 import splitties.views.dsl.constraintlayout.above
 import splitties.views.dsl.constraintlayout.after
@@ -43,34 +53,88 @@ class LiquidLayout(
     context: Context,
     private val scope: ThemeScope,
     commonKeyboardActionListener: CommonKeyboardActionListener,
-) : ConstraintLayout(context) {
+    override val service: TrimeInputMethodService,
+    override val popup: PopupDelegate,
+    private val enterKeyDisplay: EnterKeyDisplayDelegate,
+) : ConstraintLayout(context),
+    KeyViewHost {
     private val theme: Theme get() = scope.theme
 
-    // TODO: 继承一个键盘视图嵌入到这里，而不是自定义一个视图
-    // The fixed-key items, kept so their colors can be refreshed on scheme switches.
-    private val fixedKeyItems = mutableListOf<LiquidItemUi>()
+    override val labelEnter: String get() = enterKeyDisplay.keyLabel
+    override val keyTextSize: Float get() = theme.style.keyTextSize
+    override val keyLongTextSize: Float get() = theme.style.keyLongTextSize.takeIf { it > 0 } ?: keyTextSize
+    override val symbolTextSize: Float get() = theme.style.symbolTextSize.takeIf { it > 0 } ?: keyTextSize
+    override val popupOnKeyPress by AppPrefs.defaultInstance().keyboard.popupOnKeyPress
+    override val hookShiftArrow: Boolean by AppPrefs.defaultInstance().keyboard.hookShiftArrow
+    override val hideKeySymbol: Boolean by AppPrefs.defaultInstance().keyboard.hideKeySymbol
+    override val hideKeyHint: Boolean by AppPrefs.defaultInstance().keyboard.hideKeyHint
+
+    private val fixedKeyViews = mutableListOf<KeyView>()
+
+    override fun invalidateAllKeys() {
+        fixedKeyViews.forEach { it.invalidate() }
+    }
+
+    private val fixedKeyNames: List<String> get() = theme.liquidKeyboard.fixedKeyBar.keys
+
+    private val isVerticalBar: Boolean
+        get() =
+            theme.liquidKeyboard.fixedKeyBar.position in
+                setOf(LiquidKeyboard.KeyBar.Position.LEFT, LiquidKeyboard.KeyBar.Position.RIGHT)
+
+    private val fixedKeyKeyboard: Keyboard by lazy {
+        val count = maxOf(1, fixedKeyNames.size)
+        val keyHeight = theme.liquidKeyboard.keyHeight.takeIf { it > 0 } ?: theme.style.keyHeight
+        val width =
+            if (isVerticalBar) {
+                context.dp(theme.liquidKeyboard.singleWidth).takeIf { it > 0 } ?: context.dp(48)
+            } else {
+                context.resources.displayMetrics.widthPixels
+            }
+        val config =
+            TextKeyboard(
+                columns = if (isVerticalBar) 1 else Int.MAX_VALUE,
+                keyboardHeight = if (isVerticalBar) keyHeight * count else keyHeight,
+                keys =
+                fixedKeyNames.map { name ->
+                    TextKeyboard.TextKey(
+                        width = if (isVerticalBar) 100f else 100f / count,
+                        height = keyHeight.toFloat(),
+                        label = theme.presetKeys[name]?.label ?: "",
+                        click = KeyActionToken.Plain(name),
+                    )
+                },
+                horizontalGap = 0,
+                verticalGap = 0,
+            )
+        Keyboard(context, theme, width, config)
+    }
 
     private val fixedKeyBar =
         constraintLayout {
-            val fixedKeys =
-                theme.liquidKeyboard.fixedKeyBar.keys
-            if (fixedKeys.isNotEmpty()) {
+            val names = fixedKeyNames
+            if (names.isNotEmpty()) {
+                val barWidth = fixedKeyKeyboard.allowedWidth
                 val btns =
-                    Array(fixedKeys.size) { index ->
-                        val presetKeyName = fixedKeys[index]
-                        val presetKey = theme.presetKeys[presetKeyName]
-                        val ui = LiquidItemUi(context, scope)
-                        fixedKeyItems += ui
-                        ui.mainText.text = presetKey?.label ?: ""
-                        ui.root.apply {
-                            isRepeatable = presetKey?.repeatable ?: false
-                            onClick = {
-                                commonKeyboardActionListener.listener.onAction(
-                                    theme.resolveAction(presetKeyName),
-                                )
-                            }
+                    Array(names.size) { index ->
+                        val key = fixedKeyKeyboard.keys[index]
+                        key.x = 0
+                        key.y = if (isVerticalBar) index * key.height else 0
+                        // For a horizontal bar the keys are laid out with equal
+                        // match-constraint weights below, so ConstraintLayout
+                        // subtracts the inter-button margins from the available
+                        // width. A fixed pixel width here would make the chain
+                        // overflow the screen (and clip in floating mode).
+                        key.width = if (isVerticalBar) barWidth else 0
+                        key.height = fixedKeyKeyboard.keyboardHeight / if (isVerticalBar) names.size else 1
+                        // KeyView tracks the key index via Key.index (for popups
+                        // and combo detection); the view id must be distinct from
+                        // ConstraintLayout.LayoutParams.PARENT_ID (== 0).
+                        key.index = index
+                        KeyView(context, theme, key, fixedKeyKeyboard, this@LiquidLayout, commonKeyboardActionListener.listener).apply {
+                            id = View.generateViewId()
+                            fixedKeyViews += this
                         }
-                        return@Array ui.root
                     }
                 val marginX = theme.liquidKeyboard.marginX
                 when (theme.liquidKeyboard.fixedKeyBar.position) {
@@ -104,7 +168,8 @@ class LiquidLayout(
                         btns.forEachIndexed { i, btn ->
                             add(
                                 btn,
-                                lParams(wrapContent, matchConstraints) {
+                                lParams(matchConstraints, matchConstraints) {
+                                    horizontalWeight = 1f
                                     if (i == 0) {
                                         startOfParent()
                                     } else {
@@ -132,9 +197,10 @@ class LiquidLayout(
             setPadding(space)
         }
 
-    val root = view(::FrameLayout) {
-        add(recyclerView, lParams(matchParent, matchParent))
-    }
+    val root =
+        view(::FrameLayout) {
+            add(recyclerView, lParams(matchParent, matchParent))
+        }
 
     val tabsUi = LiquidTabsUi(context, scope)
 
@@ -151,7 +217,7 @@ class LiquidLayout(
                 )
                 add(
                     fixedKeyBar,
-                    lParams(wrapContent, wrapContent) {
+                    lParams(matchConstraints, wrapContent) {
                         centerHorizontally()
                         topOfParent()
                         bottomToTopOf(root)
@@ -170,7 +236,7 @@ class LiquidLayout(
                 )
                 add(
                     fixedKeyBar,
-                    lParams(wrapContent, wrapContent) {
+                    lParams(matchConstraints, wrapContent) {
                         centerHorizontally()
                         topToBottomOf(root)
                         bottomOfParent()
@@ -219,7 +285,7 @@ class LiquidLayout(
     }
 
     fun refreshColors() {
-        fixedKeyItems.forEach { it.refreshColors() }
+        invalidateAllKeys()
         tabsUi.refreshColors()
         recyclerView.adapter?.notifyDataSetChanged()
     }
