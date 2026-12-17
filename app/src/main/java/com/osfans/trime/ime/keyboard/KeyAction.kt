@@ -143,7 +143,10 @@ class KeyAction(
                 return adjustCase(shiftLabel, keyboard)
             }
             if (!hookShiftSymbol &&
-                // TODO: 判断中英模式仅能正确处理已配置映射的符号，对于未配置映射的符号，即使在中文模式下也能上屏 Shift 切换的符号。
+                // Shifted labels are only shown in ASCII mode. In Chinese mode
+                // Rime's schema/punctuation mapping decides what a shifted key
+                // commits, so unmapped symbols may still emit the shifted one
+                // while this label stays unshifted.
                 asciiMode &&
                 (
                     code in KeyEvent.KEYCODE_GRAVE..KeyEvent.KEYCODE_SLASH ||
