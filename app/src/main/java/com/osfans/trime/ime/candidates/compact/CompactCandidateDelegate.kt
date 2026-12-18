@@ -140,15 +140,6 @@ class CompactCandidateDelegate(override val di: DI) :
     }
 
     val view by lazy {
-        object : RecyclerView(context) {
-            override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-                super.onSizeChanged(w, h, oldw, oldh)
-                if (fillStyle == CompactCandidateMode.AUTO_FILL) {
-                    val maxSpanCount = maxSpanCountPref.getValue()
-                    layoutMinWidth = w / maxSpanCount - separatorDrawable.intrinsicWidth
-                }
-            }
-        }
         context.recyclerView(R.id.candidate_view) {
             itemAnimator = null
             isFocusable = false
