@@ -46,7 +46,7 @@ class Logcat(
      * Clear logcat
      */
     fun clearLog(): Job = launch {
-        runCatching { subprocess("logcat", "--clear") }
+        runCatching { subprocess("logcat", "--clear") }.let { }
     }
 
     /**
@@ -61,7 +61,7 @@ class Logcat(
                     .also { process = it }
                     .asFlow()
                     .collect { flow.emit(it) }
-            }
+            }.let { }
         }.also { emittingJob = it }
     }
 

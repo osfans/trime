@@ -26,7 +26,7 @@ object EnabledSchemaPickerDialog {
         val selectedIndex = selecteds.indexOfFirst { it.id == selectedSchemaId }
         return AlertDialog
             .Builder(context)
-            .apply {
+            .run {
                 setTitle(R.string.select_current_schema)
                 if (rime.isEmpty()) {
                     setMessage(R.string.no_schema_to_select)
@@ -44,7 +44,7 @@ object EnabledSchemaPickerDialog {
                 setNeutralButton(R.string.other_ime) { _, _ ->
                     inputMethodManager.showInputMethodPicker()
                 }
-                extensions?.invoke(this)
-            }.create()
+                (extensions?.invoke(this) ?: this).create()
+            }
     }
 }

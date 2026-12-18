@@ -118,7 +118,9 @@ class MainActivity : AppCompatActivity() {
                 return@setNavigationOnClickListener
             }
             // "minimize" the activity if we can't go back
-            navController.navigateUp() || onSupportNavigateUp() || moveTaskToBack(false)
+            if (!navController.navigateUp() && !onSupportNavigateUp()) {
+                moveTaskToBack(false).let { }
+            }
         }
         onBackPressedDispatcher.addCallback {
             if (binding.testInputPanel.isVisible) {
