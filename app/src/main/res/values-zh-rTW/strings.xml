@@ -46,6 +46,10 @@
     <string name="deploy_progress">正在部署…</string>
     <string name="other_ime">其他輸入法</string>
     <string name="ui_mode">使用者介面模式</string>
+    <string name="dynamic_color">動態取色</string>
+    <string name="dynamic_color_summary">在 Android 12 以上使用桌布配色</string>
+    <string name="value_out_of_range">請輸入 %1$d 到 %2$d 之間的值</string>
+    <string name="sync_interval_minimum">至少為 15 分鐘</string>
     <string name="advanced">進階</string>
     <string name="user_data_dir">使用者資料夾</string>
     <string name="periodic_background_sync">背景定時同步</string>
@@ -123,6 +127,7 @@
     <string name="developer">開發者</string>
     <string name="exception_logcat_created">Logcat 行程已在執行</string>
     <string name="about">關於</string>
+    <string name="about_trime">關於同文</string>
     <string name="theme">鍵盤樣式</string>
     <string name="theme_diagnostics">主題診斷</string>
     <string name="theme_diagnostics_summary">檢查目前主題中執行階段忽略或無法解析的設定</string>
@@ -247,6 +252,7 @@
     </plurals>
     <string name="backed_up_x_to_sync_dir">已備份 %1$s 到同步目錄</string>
     <string name="import_">匯入</string>
+    <string name="more_options">更多選項</string>
     <string name="import_error">匯入錯誤</string>
     <plurals name="import_n_entries">
         <item quantity="other">已匯入 %1$d 個詞條</item>
@@ -281,4 +287,32 @@
     <string name="candidates_backspace">退格</string>
     <string name="candidates_page_up">上一頁候選</string>
     <string name="candidates_page_down">下一頁候選</string>
+    <string name="back">返回</string>
+    <string name="section_input">輸入</string>
+    <string name="section_appearance">外觀</string>
+    <string name="section_data">資料</string>
+    <string name="section_system">系統</string>
+    <string name="section_about">關於</string>
+    <string name="section_typing">輸入行為</string>
+    <string name="section_sharing">共用</string>
+    <string name="section_voice_input">語音輸入</string>
+    <string name="section_layout">版面配置</string>
+    <string name="section_indicators">顯示與彈出視窗</string>
+    <string name="section_sound">音效</string>
+    <string name="section_vibration">震動</string>
+    <string name="section_speech">語音朗讀</string>
+    <string name="section_gestures">手勢與時限</string>
+    <string name="section_key_hooks">按鍵攔截</string>
+    <string name="section_display">顯示</string>
+    <string name="section_position">位置</string>
+    <string name="section_capture">擷取</string>
+    <string name="section_suggestions">提示與貼上</string>
+    <string name="section_history">歷史記錄</string>
+    <string name="section_rules">規則</string>
+    <string name="section_version">版本</string>
+    <string name="section_links">連結</string>
+    <string name="section_community">社群</string>
+    <string name="section_tools">工具</string>
+    <string name="section_diagnostics">診斷</string>
+    <string name="no_options_to_select">沒有可選項。</string>
 </resources>
