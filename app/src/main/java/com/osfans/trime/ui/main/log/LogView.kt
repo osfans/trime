@@ -15,6 +15,7 @@ import androidx.lifecycle.findViewTreeLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import com.osfans.trime.R
 import com.osfans.trime.util.Logcat
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import splitties.resources.styledColor
@@ -39,6 +40,7 @@ constructor(
     attributeSet: AttributeSet? = null,
 ) : HorizontalScrollView(context, attributeSet) {
     private var logcat: Logcat? = null
+    private var logcatJob: Job? = null
 
     private val logAdapter = LogAdapter()
 
@@ -56,6 +58,8 @@ constructor(
     }
 
     override fun onDetachedFromWindow() {
+        logcatJob?.cancel()
+        logcatJob = null
         logcat?.shutdownLogFlow()
         super.onDetachedFromWindow()
     }
@@ -69,11 +73,14 @@ constructor(
     }
 
     fun setLogcat(logcat: Logcat) {
+        logcatJob?.cancel()
+        this.logcat?.shutdownLogFlow()
         this.logcat = logcat
         logcat.initLogFlow()
-        logcat.logFlow
-            .onEach(::buildColoredString)
-            .launchIn(findViewTreeLifecycleOwner()!!.lifecycleScope)
+        logcatJob =
+            logcat.logFlow
+                .onEach(::buildColoredString)
+                .launchIn(findViewTreeLifecycleOwner()!!.lifecycleScope)
     }
 
     private fun buildColoredString(str: String) {
