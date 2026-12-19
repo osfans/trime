@@ -5,6 +5,7 @@
 
 package com.osfans.trime
 
+import android.annotation.SuppressLint
 import android.app.Application
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -15,7 +16,10 @@ import android.os.Process
 import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import androidx.core.os.UserManagerCompat
 import androidx.preference.PreferenceManager
+import com.osfans.trime.crashreport.CrashNotification
+import com.osfans.trime.crashreport.CrashReport
 import com.osfans.trime.daemon.RimeDaemon
 import com.osfans.trime.data.clip.ClipboardHelper
 import com.osfans.trime.data.clip.FavoriteHelper
@@ -23,13 +27,16 @@ import com.osfans.trime.data.prefs.AppPrefs
 import com.osfans.trime.data.theme.ColorManager
 import com.osfans.trime.data.theme.ThemeManager
 import com.osfans.trime.receiver.RimeIntentReceiver
-import com.osfans.trime.ui.main.LogActivity
 import com.osfans.trime.util.isNightMode
 import com.osfans.trime.worker.BackgroundSyncWork
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
+import org.acra.ACRA
+import org.acra.ReportField
+import org.acra.config.CoreConfigurationBuilder
+import org.acra.data.StringFormat
 import splitties.systemservices.userManager
 import timber.log.Timber
 import java.io.File
@@ -63,6 +70,11 @@ class TrimeApplication :
             if (intent.action != Intent.ACTION_USER_UNLOCKED) return
             if (!isDirectBootMode) return
             Timber.d("Device unlocked, app will exit now and restart to normal mode")
+            // The crash report activity is running in this process and will be killed
+            // below. Re-post the pending report notification so it survives the restart.
+            CrashReport.loadPending(this@TrimeApplication)?.let { pending ->
+                CrashNotification.show(this@TrimeApplication, pending.stackTrace, pending.pid)
+            }
             RimeDaemon.getFirstConnectionOrNull()?.also {
                 // try to shutdown rime gracefully
                 RimeDaemon.stopRime()
@@ -90,6 +102,8 @@ class TrimeApplication :
     var isDirectBootMode = false
         private set
 
+    private var acraInitialized = false
+
     val directBootAwareContext: Context
         get() = if (isDirectBootMode) {
             createDeviceProtectedStorageContext()
@@ -102,8 +116,55 @@ class TrimeApplication :
             getExternalFilesDir(null) ?: filesDir
         }
 
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        initACRA()
+    }
+
+    @SuppressLint("LogNotTimber") // Timber is not planted yet in attachBaseContext
+    private fun initACRA() {
+        // Debug builds keep Android's default uncaught exception handler.
+        if (BuildConfig.DEBUG) return
+        if (ACRA.isACRASenderServiceProcess()) return
+        // ACRA's preferences and report files live in credential-encrypted storage.
+        if (!UserManagerCompat.isUserUnlocked(this)) return
+        try {
+            val config =
+                CoreConfigurationBuilder()
+                    .withBuildConfigClass(BuildConfig::class.java)
+                    .withReportFormat(StringFormat.JSON)
+                    // Only the stack trace is used; avoid collecting/persisting logcat and
+                    // other system data the user never shares.
+                    .withReportContent(ReportField.STACK_TRACE)
+                    .withAlsoReportToAndroidFramework(false)
+                    .withSharedPreferencesName(ACRA_PREFS_NAME)
+                    .build()
+            // No deferred delivery is needed: the sender is fully local.
+            ACRA.init(this, config, false)
+            acraInitialized = ACRA.isInitialised && isAcraEnabledByPrefs()
+        } catch (e: Exception) {
+            acraInitialized = false
+            // Timber is not planted yet at this point.
+            Log.w("TrimeApplication", "failed to initialize ACRA", e)
+        }
+    }
+
+    private fun isAcraEnabledByPrefs(): Boolean = try {
+        val prefs = getSharedPreferences(ACRA_PREFS_NAME, Context.MODE_PRIVATE)
+        val disabled = prefs.getBoolean("acra.disable", false)
+        prefs.getBoolean("acra.enable", !disabled)
+    } catch (_: Exception) {
+        false
+    }
+
     override fun onCreate() {
         super.onCreate()
+        if (ACRA.isACRASenderServiceProcess()) {
+            // ACRA declares AcraContentProvider in a separate ':acra' process, which
+            // creates a second Application instance. Skip app initialization there.
+            // Reports are delivered by the foreground sender in the crashing process.
+            return
+        }
         if (!userManager.isUserUnlocked) {
             isDirectBootMode = true
             registerReceiver(unlockReceiver, IntentFilter(Intent.ACTION_USER_UNLOCKED))
@@ -111,7 +172,11 @@ class TrimeApplication :
         val ctx = directBootAwareContext
 
         if (!BuildConfig.DEBUG) {
-            Thread.setDefaultUncaughtExceptionHandler { _, e ->
+            // ACRA installs its own uncaught exception handler in attachBaseContext.
+            // Wrap it with the crash-loop guard instead of replacing it, so reports
+            // are still collected while runaway restart loops are stopped.
+            val acraHandler = Thread.getDefaultUncaughtExceptionHandler()
+            Thread.setDefaultUncaughtExceptionHandler { thread, e ->
                 val crashTime = System.currentTimeMillis()
                 val sharedPrefs = PreferenceManager.getDefaultSharedPreferences(ctx)
                 val lastCrashTimePrefKey = "last_crash_time"
@@ -123,22 +188,15 @@ class TrimeApplication :
                     // continuous crashes within 10 seconds, maybe in a crash loop. just bail
                     exitProcess(10)
                 }
-                startActivity(
-                    Intent(ctx, LogActivity::class.java).apply {
-                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-                        putExtra(LogActivity.FROM_CRASH, true)
-                        // avoid transaction overflow
-                        val truncated =
-                            e.stackTraceToString().let {
-                                if (it.length > MAX_STACKTRACE_SIZE) {
-                                    it.take(MAX_STACKTRACE_SIZE) + "<truncated>"
-                                } else {
-                                    it
-                                }
-                            }
-                        putExtra(LogActivity.CRASH_STACK_TRACE, truncated)
-                    },
-                )
+                if (isDirectBootMode || !acraInitialized || acraHandler == null) {
+                    // Show the report directly when ACRA is unavailable (direct boot,
+                    // initialization failure, or disabled through preferences).
+                    showLocalCrashReport(ctx, e)
+                } else {
+                    acraHandler.uncaughtException(thread, e)
+                    // ACRA's ProcessFinisher normally terminates the process. Keep the
+                    // exit below as a fallback if the handler ever returns.
+                }
                 exitProcess(10)
             }
         }
@@ -214,6 +272,13 @@ class TrimeApplication :
         }
     }
 
+    private fun showLocalCrashReport(
+        context: Context,
+        e: Throwable,
+    ) {
+        CrashReport.deliver(context, e.stackTraceToString(), Process.myPid())
+    }
+
     private fun startWorkManager() {
         if (isDirectBootMode) return
         coroutineScope.launch {
@@ -229,8 +294,6 @@ class TrimeApplication :
 
         fun getLastPid() = lastPid
 
-        private const val MAX_STACKTRACE_SIZE = 128000
-
         /**
          * This permission is requested by com.android.shell, makes it possible to start
          * deploy from `adb shell am` command:
@@ -243,5 +306,6 @@ class TrimeApplication :
          * https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-14.0.0_r1/packages/Shell/AndroidManifest.xml#628
          */
         const val PERMISSION_TEST_INPUT_METHOD = "android.permission.READ_INPUT_STATE"
+        private const val ACRA_PREFS_NAME = "acra_crash_report"
     }
 }
