@@ -119,8 +119,12 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
                 }
             }
 
-            override fun onAction(action: KeyAction) {
-                val text = action.getText(KeyboardPage.currentKeyboard)
+            override fun onAction(
+                action: KeyAction,
+                keyboard: Keyboard?,
+            ) {
+                val sourceKeyboard = keyboard ?: KeyboardPage.currentKeyboard
+                val text = action.getText(sourceKeyboard)
                 val shouldHandle = when {
                     action.commit.isNotEmpty() -> {
                         service.commitText(action.commit)
@@ -145,7 +149,7 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
                         KeyEvent.KEYCODE_PROG_RED -> showColorPicker()
                         KeyEvent.KEYCODE_MENU -> showEnabledSchemaPicker()
                         KeyEvent.KEYCODE_VOICE_ASSIST -> switchToVoiceInputMethod()
-                        else -> handleDefaultKeyAction(action)
+                        else -> handleDefaultKeyAction(action, sourceKeyboard)
                     }
                 }
             }
@@ -347,7 +351,10 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
                 }
             }
 
-            private fun handleDefaultKeyAction(action: KeyAction) {
+            private fun handleDefaultKeyAction(
+                action: KeyAction,
+                keyboard: Keyboard,
+            ) {
                 val shouldHookShiftKey = when {
                     prefs.keyboard.hookShiftSpace.getValue() && action.code == KeyEvent.KEYCODE_SPACE -> true
                     prefs.keyboard.hookShiftNum.getValue() && action.code in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> true
@@ -356,16 +363,16 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
                     else -> false
                 }
 
-                if (action.modifier == 0 && KeyboardPage.currentKeyboard.isOnlyShiftOn && shouldHookShiftKey) {
+                if (action.modifier == 0 && keyboard.isOnlyShiftOn && shouldHookShiftKey) {
                     onKey(action.code, 0)
                     return
                 }
 
                 val modifier = when {
-                    action.modifier == 0 -> KeyboardPage.currentKeyboard.modifier
+                    action.modifier == 0 -> keyboard.modifier
 
                     (action.modifier and KeyEvent.META_CTRL_ON) != 0 && isNavigationKey(action.code) ->
-                        action.modifier or KeyboardPage.currentKeyboard.modifier
+                        action.modifier or keyboard.modifier
 
                     else -> action.modifier
                 }

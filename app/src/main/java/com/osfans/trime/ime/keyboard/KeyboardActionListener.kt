@@ -15,7 +15,14 @@ interface KeyboardActionListener {
      */
     fun onPress(keyEventCode: Int)
 
-    fun onAction(action: KeyAction)
+    /**
+     * @param keyboard the keyboard the action originated from. When omitted,
+     *   listeners fall back to the current keyboard.
+     */
+    fun onAction(
+        action: KeyAction,
+        keyboard: Keyboard? = null,
+    )
 
     /**
      * Send a key press to the listener.

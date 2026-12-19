@@ -284,11 +284,11 @@ internal class GenKeyMappingProcessor(
                     """
                     | return when (code) {
                     |     ${
-                        // exclude uppercase latin letter range because:
-                        // - there is not separate KeyCode for upper and lower case characters
-                        // - ASCII printable characters have same KeySym value as their char code
-                        // - they should produce different KeySym when hold Shift
-                        // TODO: map (keyCode with metaState) to (KeySym with KeyStates) at once
+                        // Exclude uppercase latin letters: there is no separate key code
+                        // for upper and lower case. KeyValue resolves printable
+                        // (keyCode, metaState) pairs through the same key character map
+                        // that backs KeyEvent.unicodeChar, so this reverse mapping
+                        // only needs to cover meta-independent keys.
                         pairs.filter { it.first.second !in 0x41..0x5a }
                             .joinToString(separator = "\n|     ") { (f, code) ->
                                 "KeyEvent.$code -> ${keyName(f)}"
