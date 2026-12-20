@@ -94,6 +94,8 @@ class PopupDelegate(override val di: DI) : DIAware {
             layoutDirection = View.LAYOUT_DIRECTION_LTR
             isClickable = false
             isFocusable = false
+            // Never cast a full-screen shadow when lifted above the floating keyboard card.
+            outlineProvider = null
 
             addOnLayoutChangeListener { v, left, top, right, bottom, _, _, _, _ ->
                 val (x, y) = rootLocation.also { v.getLocationInWindow(it) }

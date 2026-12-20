@@ -693,7 +693,11 @@ class FloatingKeyboardDelegate(override val di: DI) : DIAware {
         floatingDragHandle.visibility = View.VISIBLE
         keyboardView.clipToOutline = true
         keyboardView.outlineProvider = floatingOutlineProvider
-        keyboardView.elevation = context.dp(FLOATING_CARD_ELEVATION_DP).toFloat()
+        val cardElevation = context.dp(FLOATING_CARD_ELEVATION_DP).toFloat()
+        keyboardView.elevation = cardElevation
+        // Raise the popup layer above the elevated card without changing its
+        // resting elevation; PopupDelegate clears its outline so it casts no shadow.
+        popup.root.translationZ = cardElevation + 1f
         positionFloatingCard()
     }
 
@@ -707,6 +711,7 @@ class FloatingKeyboardDelegate(override val di: DI) : DIAware {
         keyboardView.translationX = 0f
         keyboardView.translationY = 0f
         keyboardView.elevation = 0f
+        popup.root.translationZ = 0f
         keyboardView.clipToOutline = false
         keyboardView.outlineProvider = null
         floatingDragHandle.visibility = View.GONE
