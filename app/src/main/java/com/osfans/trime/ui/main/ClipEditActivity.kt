@@ -9,11 +9,11 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import android.view.Gravity
-import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import com.osfans.trime.data.clip.ClipboardHelper
 import com.osfans.trime.data.clip.FavoriteHelper
 import com.osfans.trime.databinding.ActivityClipEditBinding
+import com.osfans.trime.ui.theme.applyPlatformTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
@@ -28,6 +28,7 @@ class ClipEditActivity : Activity() {
     private var clipType: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        applyPlatformTheme(isDialog = true)
         super.onCreate(savedInstanceState)
         window.attributes.gravity = Gravity.TOP
         val binding =

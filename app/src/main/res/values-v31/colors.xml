@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+SPDX-FileCopyrightText: 2015 - 2026 Rime community
+
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+
+<resources>
+    <!-- Mirrors Compose dynamicLightColorScheme31: primary = primary40 = system_accent1_600. -->
+    <color name="trime_platform_colorPrimary">@android:color/system_accent1_600</color>
+    <color name="trime_platform_colorPrimaryDark">@android:color/system_accent1_700</color>
+    <color name="trime_platform_colorAccent">@android:color/system_accent1_600</color>
+</resources>

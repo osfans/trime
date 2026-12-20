@@ -7,6 +7,12 @@ SPDX-License-Identifier: GPL-3.0-or-later
 -->
 
 <resources>
-    <color name="colorAccent">#0A7CB2</color>
-    <color name="colorAccentDark">#28566d</color>
+    <!-- Aligned with the Material 3 dark tonal palette in ui/theme/Color.kt. -->
+    <color name="colorPrimary">#4FD8FC</color>
+    <color name="colorPrimaryDark">#003642</color>
+    <color name="colorAccent">#4FD8FC</color>
+
+    <color name="trime_platform_colorPrimary">@color/colorPrimary</color>
+    <color name="trime_platform_colorPrimaryDark">@color/colorPrimaryDark</color>
+    <color name="trime_platform_colorAccent">@color/colorAccent</color>
 </resources>

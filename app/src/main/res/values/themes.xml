@@ -14,5 +14,22 @@ SPDX-License-Identifier: GPL-3.0-or-later
         <item name="android:colorAccent" >@color/colorAccent</item>
     </style>
 
-    <style name="Theme.DialogTheme" parent="@android:style/Theme.DeviceDefault.Light.Dialog" />
+    <style name="Theme.DialogTheme" parent="@android:style/Theme.Material.Light.Dialog">
+        <item name="android:colorPrimary">@color/colorPrimary</item>
+        <item name="android:colorAccent">@color/colorAccent</item>
+    </style>
+
+    <!-- Applied when dynamic color is enabled on API 31+, to match Compose's
+         dynamic*ColorScheme for platform dialogs and themed icons. -->
+    <style name="Theme.TrimeAppTheme.Dynamic" parent="Theme.TrimeAppTheme">
+        <item name="colorPrimary">@color/trime_platform_colorPrimary</item>
+        <item name="colorPrimaryDark">@color/trime_platform_colorPrimaryDark</item>
+        <item name="colorAccent">@color/trime_platform_colorAccent</item>
+        <item name="android:colorAccent">@color/trime_platform_colorAccent</item>
+    </style>
+
+    <style name="Theme.DialogTheme.Dynamic" parent="Theme.DialogTheme">
+        <item name="android:colorPrimary">@color/trime_platform_colorPrimary</item>
+        <item name="android:colorAccent">@color/trime_platform_colorAccent</item>
+    </style>
 </resources>

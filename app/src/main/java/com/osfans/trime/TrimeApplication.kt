@@ -14,6 +14,7 @@ import android.content.IntentFilter
 import android.content.res.Configuration
 import android.os.Process
 import android.util.Log
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.core.os.UserManagerCompat
@@ -215,6 +216,9 @@ class TrimeApplication :
             Timber.d("isDirectBootMode=$isDirectBootMode")
 
             val appPrefs = AppPrefs.initDefault(sharedPreferences)
+            // Apply the user's night mode before any Activity is created, so every
+            // entry point (Main, Setup, Log, CrashReport) shares one theme source.
+            applyAppNightMode(appPrefs.advanced.uiMode.getValue())
             // record last pid for crash logs
             appPrefs.internal.pid.apply {
                 val currentPid = Process.myPid()
@@ -268,6 +272,16 @@ class TrimeApplication :
         fun getInstance() = instance ?: throw IllegalStateException("Trime application is not created!")
 
         fun getLastPid() = lastPid
+
+        fun applyAppNightMode(mode: AppPrefs.Advanced.UiMode) {
+            AppCompatDelegate.setDefaultNightMode(
+                when (mode) {
+                    AppPrefs.Advanced.UiMode.AUTO -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+                    AppPrefs.Advanced.UiMode.LIGHT -> AppCompatDelegate.MODE_NIGHT_NO
+                    AppPrefs.Advanced.UiMode.DARK -> AppCompatDelegate.MODE_NIGHT_YES
+                },
+            )
+        }
 
         /**
          * This permission is requested by com.android.shell, makes it possible to start

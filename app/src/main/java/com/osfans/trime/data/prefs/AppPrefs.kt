@@ -464,6 +464,7 @@ class AppPrefs(
             const val UI_MODE = "ui_mode"
             const val SHOW_APP_ICON = "show_app_icon"
             const val IGNORE_SYSTEM_GESTURE_INSETS = "ignore_system_gesture_insets"
+            const val DYNAMIC_COLOR = "dynamic_color"
         }
 
         enum class UiMode(override val stringRes: Int) : PreferenceDelegateEnum {
@@ -473,6 +474,12 @@ class AppPrefs(
         }
 
         val uiMode = enum(R.string.ui_mode, UI_MODE, UiMode.AUTO)
+        val dynamicColor = switch(
+            R.string.dynamic_color,
+            DYNAMIC_COLOR,
+            true,
+            R.string.dynamic_color_summary,
+        )
         val showAppIcon = switch(
             R.string.show_app_icon,
             SHOW_APP_ICON,
