@@ -27,9 +27,8 @@ class TouchEventReceiverWindow(
             animationStyle = 0
         }
 
-    private var isWindowShowing = false
-
-    private val cachedLocation = intArrayOf(0, 0)
+    val isShowing: Boolean
+        get() = window.isShowing
 
     fun showAt(
         x: Int,
@@ -37,7 +36,10 @@ class TouchEventReceiverWindow(
         w: Int,
         h: Int,
     ) {
-        isWindowShowing = true
+        if (w <= 0 || h <= 0 || !contentView.isAttachedToWindow) {
+            dismiss()
+            return
+        }
         if (window.isShowing) {
             window.update(x, y, w, h)
         } else {
@@ -47,17 +49,7 @@ class TouchEventReceiverWindow(
         }
     }
 
-    fun show() {
-        val (x, y) = cachedLocation.also { contentView.getLocationInWindow(it) }
-        val width = contentView.width
-        val height = contentView.height
-        showAt(x, y, width, height)
-    }
-
     fun dismiss() {
-        if (isWindowShowing) {
-            isWindowShowing = false
-            window.dismiss()
-        }
+        if (window.isShowing) window.dismiss()
     }
 }
