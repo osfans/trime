@@ -16,6 +16,7 @@ import android.graphics.drawable.shapes.OvalShape
 import android.widget.ImageView
 import androidx.annotation.DrawableRes
 import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
 import com.mikepenz.iconics.IconicsDrawable
 import com.mikepenz.iconics.utils.sizeDp
 import com.osfans.trime.data.theme.ThemeScope
@@ -33,8 +34,9 @@ import splitties.views.gravityCenter
 import splitties.views.imageDrawable
 import splitties.views.imageResource
 import splitties.views.padding
+import kotlin.math.roundToInt
 
-class ToolButton(context: Context, private val scope: ThemeScope) : GestureFrame(context) {
+open class ToolButton(context: Context, private val scope: ThemeScope) : GestureFrame(context) {
 
     private val image = imageView {
         isClickable = false
@@ -50,6 +52,21 @@ class ToolButton(context: Context, private val scope: ThemeScope) : GestureFrame
         includeFontPadding = false
         gravity = gravityCenter
         scaleMode = AutoScaleTextView.Mode.Horizontal
+    }
+
+    private val iconPaddingPx = dp(4)
+
+    fun setIconScale(scalePercent: Int) {
+        val scale = scalePercent.coerceIn(20, 300) / 100f
+        val padding = (iconPaddingPx * scale).roundToInt()
+        val drawable = image.drawable
+        val iconWidth = drawable?.intrinsicWidth?.takeIf { it > 0 } ?: dp(24)
+        val iconHeight = drawable?.intrinsicHeight?.takeIf { it > 0 } ?: dp(24)
+        image.setPadding(padding, padding, padding, padding)
+        image.updateLayoutParams {
+            width = (iconWidth * scale).roundToInt() + padding * 2
+            height = (iconHeight * scale).roundToInt() + padding * 2
+        }
     }
 
     var option: String? = null
@@ -76,7 +93,7 @@ class ToolButton(context: Context, private val scope: ThemeScope) : GestureFrame
         scope: ThemeScope,
     ) : this(context, scope) {
         applyIconTint()
-        image.padding = dp(4)
+        image.padding = iconPaddingPx
         setIcon(icon)
     }
 
