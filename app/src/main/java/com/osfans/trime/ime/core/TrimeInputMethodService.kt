@@ -74,6 +74,7 @@ import timber.log.Timber
 open class TrimeInputMethodService : LifecycleInputMethodService() {
     private lateinit var rime: RimeConnection
     private val jobs = Channel<Job>(capacity = Channel.UNLIMITED)
+    private val virtualKeyCharacterMap by lazy { KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD) }
 
     private val prefs = AppPrefs.defaultInstance()
     private lateinit var decorView: View
@@ -312,17 +313,22 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
 
                             else -> {
                                 val keyCode = it.value.keyCode
-                                if (keyCode != KeyEvent.KEYCODE_UNKNOWN) {
-                                    // recognized keyCode
-                                    sendDownUpKeyEvent(
-                                        keyCode,
-                                        it.modifiers.metaState or meta(
-                                            alt = it.modifiers.alt,
-                                            shift = it.modifiers.shift,
-                                            ctrl = it.modifiers.ctrl,
-                                            meta = it.modifiers.meta,
-                                        ),
+                                val metaState =
+                                    it.modifiers.metaState or meta(
+                                        alt = it.modifiers.alt,
+                                        shift = it.modifiers.shift,
+                                        ctrl = it.modifiers.ctrl,
+                                        meta = it.modifiers.meta,
                                     )
+                                val text =
+                                    resolveVirtualKeyCommitText(it.value.value, keyCode, it.modifiers, metaState) { code, meta ->
+                                        virtualKeyCharacterMap.get(code, meta)
+                                    }
+                                if (text != null) {
+                                    commitText(text)
+                                } else if (keyCode != KeyEvent.KEYCODE_UNKNOWN) {
+                                    // recognized keyCode
+                                    sendDownUpKeyEvent(keyCode, metaState)
                                     if (it.modifiers.ctrl && keyCode == KeyEvent.KEYCODE_C) clearTextSelection()
                                 } else {
                                     if (it.value.value > 0) {
@@ -1193,4 +1199,42 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         dialog.show()
         showingDialog = dialog
     }
+}
+
+/**
+ * Resolves an unhandled virtual keyboard key event into printable text for
+ * `InputConnection.commitText`, or returns `null` when it must be forwarded via
+ * `InputConnection.sendKeyEvent` (control keys, navigation keys, modifier shortcuts,
+ * or combining dead keys).
+ */
+internal fun resolveVirtualKeyCommitText(
+    value: Int,
+    keyCode: Int,
+    modifiers: KeyModifiers,
+    metaState: Int,
+    unicodeLookup: (keyCode: Int, metaState: Int) -> Int,
+): String? {
+    if (modifiers.ctrl || modifiers.alt || modifiers.meta) return null
+
+    val needsMapLookup =
+        keyCode != KeyEvent.KEYCODE_UNKNOWN &&
+            (
+                ((modifiers.shift || modifiers.capsLock) && value !in 'A'.code..'Z'.code) ||
+                    (modifiers.numLock && keyCode in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_EQUALS)
+                )
+    if (needsMapLookup) {
+        val mapped = unicodeLookup(keyCode, metaState)
+        val isCombining = mapped and KeyCharacterMap.COMBINING_ACCENT != 0
+        return if (!isCombining &&
+            mapped >= 0x20 &&
+            mapped != KeyCharacterMap.HEX_INPUT.code &&
+            mapped != KeyCharacterMap.PICKER_DIALOG_INPUT.code
+        ) {
+            Character.toString(mapped)
+        } else {
+            null
+        }
+    }
+
+    return if (value in 0x20..0x7E) Character.toString(value) else null
 }
