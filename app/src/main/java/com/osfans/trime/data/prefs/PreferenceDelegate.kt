@@ -7,6 +7,7 @@ package com.osfans.trime.data.prefs
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.osfans.trime.util.WeakHashSet
+import timber.log.Timber
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
 
@@ -26,7 +27,9 @@ open class PreferenceDelegate<T : Any>(
             else -> null
         } as T
     } catch (e: Exception) {
-        setValue(defaultValue)
+        // Never write to SharedPreferences from a getter: composables read delegates
+        // during composition, where side effects and state writes are forbidden.
+        Timber.w(e, "Corrupt preference value for %s", key)
         defaultValue
     }
 
@@ -88,7 +91,7 @@ open class PreferenceDelegate<T : Any>(
                 serializer.deserialize(it)
             } ?: defaultValue
         } catch (e: Exception) {
-            setValue(defaultValue)
+            Timber.w(e, "Corrupt preference value for %s", key)
             defaultValue
         }
     }
