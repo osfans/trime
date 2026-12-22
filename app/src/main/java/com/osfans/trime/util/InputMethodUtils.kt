@@ -24,35 +24,24 @@ object InputMethodUtils {
 
     private fun getSecureSettings(name: String) = Settings.Secure.getString(appContext.contentResolver, name)
 
-    fun checkIsTrimeEnabled(): Boolean = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-        inputMethodManager.enabledInputMethodList
-            .also {
-                Timber.i("List of active IMEs: $it")
-            }.any {
-                it.packageName == BuildConfig.APPLICATION_ID && it.serviceName == serviceName
-            }
-    } else {
-        val activeImeIds = getSecureSettings(Settings.Secure.ENABLED_INPUT_METHODS) ?: "(none)"
-        Timber.i("List of active IMEs: $activeImeIds")
-        activeImeIds.split(":").contains(componentName)
+    fun checkIsTrimeEnabled(): Boolean {
+        val enabled = inputMethodManager.enabledInputMethodList.orEmpty()
+        Timber.i("List of active IMEs: $enabled")
+        return enabled.any {
+            it.packageName == BuildConfig.APPLICATION_ID && it.serviceName == serviceName
+        }
     }
 
-    fun checkIsTrimeSelected(): Boolean = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-        inputMethodManager.currentInputMethodInfo?.let {
-            Timber.i("Selected IME: ${it.serviceName}")
-            it.packageName == BuildConfig.APPLICATION_ID && it.serviceName == serviceName
-        } ?: false
-    } else {
+    fun checkIsTrimeSelected(): Boolean {
         val selectedImeIds = getSecureSettings(Settings.Secure.DEFAULT_INPUT_METHOD) ?: "(none)"
         Timber.i("Selected IME: $selectedImeIds")
-        selectedImeIds == componentName
+        return selectedImeIds == componentName
     }
 
     fun showImeEnablerActivity(context: Context) = context.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
 
-    fun showImePicker(): Boolean {
+    fun showImePicker() {
         inputMethodManager.showInputMethodPicker()
-        return true
     }
 
     fun voiceInputMethods(): List<Pair<InputMethodInfo, InputMethodSubtype>> = inputMethodManager
