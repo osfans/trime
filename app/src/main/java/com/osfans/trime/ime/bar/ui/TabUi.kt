@@ -45,7 +45,7 @@ class TabUi(
         backButton = if (backButtonConfig != null) {
             ToolButton(ctx, backButtonConfig, scope)
         } else {
-            ToolButton(ctx, R.drawable.ic_baseline_arrow_back_24, scope)
+            ToolButton(ctx, R.drawable.ic_sym_arrow_back_24, scope)
         }
     }
 

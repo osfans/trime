@@ -9,7 +9,10 @@ import android.annotation.SuppressLint
 import android.graphics.Rect
 import android.os.Build
 import android.view.ContextThemeWrapper
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
+import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InlineSuggestionsResponse
@@ -36,6 +39,7 @@ import com.osfans.trime.ime.composition.PreeditDelegate
 import com.osfans.trime.ime.keyboard.CommonKeyboardActionListener
 import com.osfans.trime.ime.keyboard.FloatingKeyboardDelegate
 import com.osfans.trime.ime.keyboard.FloatingKeyboardGeometry
+import com.osfans.trime.ime.keyboard.GestureFrame
 import com.osfans.trime.ime.keyboard.KeyboardPage
 import com.osfans.trime.ime.keyboard.KeyboardPrefs.isLandscapeMode
 import com.osfans.trime.ime.page.InputHost
@@ -58,12 +62,15 @@ import splitties.dimensions.dp
 import splitties.views.dsl.constraintlayout.above
 import splitties.views.dsl.constraintlayout.below
 import splitties.views.dsl.constraintlayout.bottomOfParent
+import splitties.views.dsl.constraintlayout.bottomToTopOf
 import splitties.views.dsl.constraintlayout.centerHorizontally
 import splitties.views.dsl.constraintlayout.centerInParent
 import splitties.views.dsl.constraintlayout.constraintLayout
 import splitties.views.dsl.constraintlayout.endOfParent
+import splitties.views.dsl.constraintlayout.endToEndOf
 import splitties.views.dsl.constraintlayout.lParams
 import splitties.views.dsl.constraintlayout.startOfParent
+import splitties.views.dsl.constraintlayout.startToStartOf
 import splitties.views.dsl.constraintlayout.topOfParent
 import splitties.views.dsl.core.add
 import splitties.views.dsl.core.imageView
@@ -105,7 +112,7 @@ class InputView(
 
     private var lastKeyboardHeightPx = 0
 
-    /** The bar occupies the same height on every page, so the window never resizes on a switch. */
+    /** The bar height on pages that show it; hidden pages use the card controls instead. */
     private val barSlotHeightPx: Int
         get() {
             if (hideBarByPreference) return 0
@@ -115,7 +122,15 @@ class InputView(
 
     private fun syncHostHeight() {
         if (lastKeyboardHeightPx <= 0) return
-        pageHost.setTotalHeight(lastKeyboardHeightPx + barSlotHeightPx)
+        val barHeight = if (pageHost.isBarVisible) barSlotHeightPx else 0
+        pageHost.setTotalHeight(lastKeyboardHeightPx + barHeight)
+    }
+
+    /** Recomputes the card's fixed chrome after the visible top area changed. */
+    private fun syncFloatingChromeHeight() {
+        floatingKeyboard.setBaseFixedCardHeight(floatingBaseFixedHeightPx)
+        syncHostHeight()
+        floatingKeyboard.onChromeHeightChanged()
     }
 
     private val updateWindowViewHeightJob: Job
@@ -176,6 +191,7 @@ class InputView(
         }
 
     private var lastAppearanceState = Triple(false, false, false)
+    private var lastFloatingState: Pair<Boolean, Boolean>? = null
 
     private var lastKeyboardWidth = 0
     private var lastKeyboardHeight = 0
@@ -206,11 +222,12 @@ class InputView(
 
     /** The floating card's chrome height at 100%, before the key area. */
     private val floatingBaseFixedHeightPx: Int
-        get() = dp(FloatingKeyboardGeometry.DRAG_HANDLE_HEIGHT_DP) +
-            // The limit is computed against the card at 100%, so the bar enters
-            // it unscaled; `barSlotHeightPx` follows the current scale.
-            (if (hideBarByPreference) 0 else dp(inputBar.themedHeight)) +
-            dp(keyboardBottomPadding)
+        get() = FloatingKeyboardGeometry.fixedCardHeight(
+            barVisible = pageHost.isBarVisible,
+            barHeight = dp(inputBar.themedHeight),
+            controlsHeight = floatingKeyboard.baseControlsHeight,
+            bottomPadding = dp(keyboardBottomPadding),
+        )
 
     val keyboardView: View
 
@@ -251,7 +268,12 @@ class InputView(
         pageHost.onPageChanged = { page ->
             inputBar.bindPage(page)
             floatingKeyboard.onPageChanged(page)
-            syncHostHeight()
+            floatingKeyboard.applyFloatingCollapsedState()
+            syncFloatingChromeHeight()
+        }
+        pageHost.onBarVisibilityChanged = {
+            floatingKeyboard.applyFloatingCollapsedState()
+            syncFloatingChromeHeight()
         }
         pageHost.barEnabled = !hideBarByPreference
         // Show the keyboard first: building the bar evaluates the theme's
@@ -270,25 +292,11 @@ class InputView(
                     },
                 )
                 add(
-                    floatingKeyboard.dragHandle,
-                    lParams(matchParent, floatingKeyboard.dragHandleHeight) {
-                        topOfParent()
-                        centerHorizontally()
-                    },
-                )
-                add(
-                    floatingKeyboard.preeditHost,
-                    lParams(matchParent, wrapContent) {
-                        below(floatingKeyboard.dragHandle)
-                        centerHorizontally()
-                    },
-                )
-                add(
                     pageHost.view,
                     lParams {
                         startOfParent()
                         endOfParent()
-                        below(floatingKeyboard.preeditHost)
+                        below(floatingKeyboard.cardControls)
                         above(bottomPaddingSpace)
                     },
                 )
@@ -301,22 +309,10 @@ class InputView(
                     },
                 )
                 add(
-                    floatingKeyboard.heightLimitHint,
-                    lParams(wrapContent, wrapContent) {
-                        below(floatingKeyboard.dragHandle)
-                        centerHorizontally()
-                    },
-                )
-                add(
-                    floatingKeyboard.resizeHandle,
-                    lParams(
-                        floatingKeyboard.resizeHandleSize,
-                        floatingKeyboard.resizeHandleSize,
-                    ) {
-                        // In the top control row, so it never covers a key.
-                        endOfParent()
+                    floatingKeyboard.cardControls,
+                    lParams(matchParent, wrapContent) {
                         topOfParent()
-                        marginEnd = floatingKeyboard.cardContentPadding
+                        endOfParent()
                     },
                 )
             }
@@ -340,14 +336,6 @@ class InputView(
             }
 
         add(
-            preedit.ui.root,
-            lParams(wrapContent, wrapContent) {
-                above(keyboardView)
-                startOfParent()
-            },
-        )
-
-        add(
             keyboardView,
             lParams(matchParent, wrapContent) {
                 centerHorizontally()
@@ -355,8 +343,33 @@ class InputView(
             },
         )
 
+        add(
+            preedit.ui.root,
+            lParams(wrapContent, wrapContent) {
+                startToStartOf(keyboardView)
+                endToEndOf(keyboardView)
+                bottomToTopOf(keyboardView)
+                constrainedWidth = true
+                horizontalBias = 0f
+            },
+        )
+        preedit.onOverlayBoundsChanged = {
+            floatingKeyboard.onOverlayGeometryChanged()
+        }
+
+        add(
+            floatingKeyboard.heightLimitHint,
+            lParams(wrapContent, wrapContent) {
+                startOfParent()
+                topOfParent()
+            },
+        )
+
         floatingKeyboard.attach(this, keyboardView) { updateKeyboardSize() }
         floatingKeyboard.setOnFloatingScaleChanged { applyFloatingChrome() }
+        floatingKeyboard.setOnCollapsedChanged {
+            syncFloatingState()
+        }
 
         // Must run after keyboardView has layout params; it may reset the
         // floating geometry of the card.
@@ -376,6 +389,9 @@ class InputView(
     val isFloatingKeyboardActive: Boolean
         get() = floatingKeyboard.isActive
 
+    val isFloatingKeyboardCollapsed: Boolean
+        get() = floatingKeyboard.isCollapsed
+
     fun getFloatingKeyboardBounds(out: Rect): Boolean = floatingKeyboard.getBounds(out)
 
     /** Re-applies the floating mode after the persisted preference changed. */
@@ -383,6 +399,249 @@ class InputView(
 
     /** Moves the keyboard into a floating window or back. */
     fun setFloatingMode(floating: Boolean) = floatingKeyboard.setFloatingMode(floating)
+
+    fun setFloatingCollapsed(collapsed: Boolean) = floatingKeyboard.setCollapsed(collapsed)
+
+    fun beginFloatingResize(rawX: Float): Boolean = floatingKeyboard.beginFloatingResize(rawX)
+
+    fun updateFloatingResize(rawX: Float) = floatingKeyboard.updateFloatingResize(rawX)
+
+    fun endFloatingResize() = floatingKeyboard.endFloatingResize()
+
+    fun cancelFloatingResize() = floatingKeyboard.cancelFloatingResize()
+
+    private enum class FloatingGesture { Drag, Resize }
+
+    private val touchSlop by lazy { ViewConfiguration.get(context).scaledTouchSlop }
+    private val barBounds = Rect()
+    private val hitTestRect = Rect()
+    private val cardLocation = intArrayOf(0, 0)
+    private var pendingFloatingGesture: FloatingGesture? = null
+    private var floatingGestureActive = false
+    private var gestureDownRawX = 0f
+    private var gestureDownRawY = 0f
+
+    private fun findDeepestViewUnder(
+        view: View,
+        rawX: Float,
+        rawY: Float,
+    ): View? {
+        if (view.visibility != View.VISIBLE) return null
+        if (!view.getGlobalVisibleRect(hitTestRect) ||
+            rawX < hitTestRect.left ||
+            rawX >= hitTestRect.right ||
+            rawY < hitTestRect.top ||
+            rawY >= hitTestRect.bottom
+        ) {
+            return null
+        }
+        if (view is ViewGroup) {
+            for (index in view.childCount - 1 downTo 0) {
+                findDeepestViewUnder(view.getChildAt(index), rawX, rawY)?.let { return it }
+            }
+        }
+        return view
+    }
+
+    private fun isPointInView(
+        view: View,
+        rawX: Float,
+        rawY: Float,
+    ): Boolean {
+        if (view.visibility != View.VISIBLE || view.width <= 0 || view.height <= 0) return false
+        if (!view.getGlobalVisibleRect(hitTestRect)) return false
+        return rawX >= hitTestRect.left &&
+            rawX < hitTestRect.right &&
+            rawY >= hitTestRect.top &&
+            rawY < hitTestRect.bottom
+    }
+
+    private fun isScrollableTarget(target: View?): Boolean {
+        var current = target
+        while (current != null && current !== keyboardView) {
+            if (current.canScrollHorizontally(-1) ||
+                current.canScrollHorizontally(1) ||
+                current.canScrollVertically(-1) ||
+                current.canScrollVertically(1)
+            ) {
+                return true
+            }
+            current = current.parent as? View
+        }
+        return false
+    }
+
+    private fun isInteractiveTarget(target: View?): Boolean {
+        var current = target
+        while (current != null && current !== keyboardView) {
+            if (current is GestureFrame ||
+                current.isClickable ||
+                current.isLongClickable ||
+                current.canScrollHorizontally(-1) ||
+                current.canScrollHorizontally(1) ||
+                current.canScrollVertically(-1) ||
+                current.canScrollVertically(1)
+            ) {
+                return true
+            }
+            current = current.parent as? View
+        }
+        return false
+    }
+
+    private fun isInBar(rawX: Float, rawY: Float): Boolean = pageHost.getBarBoundsOnScreen(barBounds) &&
+        rawX >= barBounds.left &&
+        rawX < barBounds.right &&
+        rawY >= barBounds.top &&
+        rawY < barBounds.bottom
+
+    private fun detectFloatingGesture(event: MotionEvent): FloatingGesture? {
+        if (!floatingKeyboard.isActive) return null
+        val rawX = event.rawX
+        val rawY = event.rawY
+        if (isPointInView(preedit.ui.root, rawX, rawY)) return null
+        val popupTarget = findDeepestViewUnder(popup.root, rawX, rawY)
+        if (popupTarget != null && popupTarget !== popup.root) return null
+        val cardWidth = keyboardView.width
+        val cardHeight = keyboardView.height
+        if (cardWidth <= 0 || cardHeight <= 0) return null
+        keyboardView.getLocationOnScreen(cardLocation)
+        val cardLeft = cardLocation[0]
+        val cardTop = cardLocation[1]
+        if (rawX < cardLeft || rawX >= cardLeft + cardWidth || rawY < cardTop || rawY >= cardTop + cardHeight) {
+            return null
+        }
+        val localX = rawX - cardLeft
+        val localY = rawY - cardTop
+        if (!floatingKeyboard.isCollapsed) {
+            val inBottomPadding = bottomPaddingSpace.height > 0 && localY >= bottomPaddingSpace.top
+            if (inBottomPadding) return FloatingGesture.Resize
+        }
+        val target = findDeepestViewUnder(keyboardView, rawX, rawY)
+        // Keep taps on toolbar buttons working, but let a drag that starts on
+        // them move the card instead of being swallowed by the button.
+        val inDragBorder = localY <= dp(DRAG_BORDER_ZONE_DP)
+        val inBar = isInBar(rawX, rawY)
+        if (inDragBorder || (inBar && !isScrollableTarget(target))) return FloatingGesture.Drag
+        if (isInteractiveTarget(target)) return null
+        if (!floatingKeyboard.isCollapsed) {
+            val corner = floatingKeyboard.scaledPx(dp(RESIZE_CORNER_DP))
+            val inCorner = localX >= cardWidth - corner && localY >= cardHeight - corner
+            if (inCorner) return FloatingGesture.Resize
+        }
+        return null
+    }
+
+    private fun hasPassedTouchSlop(event: MotionEvent): Boolean {
+        val dx = event.rawX - gestureDownRawX
+        val dy = event.rawY - gestureDownRawY
+        return dx * dx + dy * dy > touchSlop * touchSlop
+    }
+
+    private fun startFloatingGesture(
+        gesture: FloatingGesture,
+        event: MotionEvent,
+    ): Boolean = when (gesture) {
+        FloatingGesture.Drag -> floatingKeyboard.beginFloatingDrag(event.rawX, event.rawY)
+        FloatingGesture.Resize -> floatingKeyboard.beginFloatingResize(event.rawX)
+    }
+
+    private fun updateFloatingGesture(
+        gesture: FloatingGesture,
+        event: MotionEvent,
+    ) {
+        when (gesture) {
+            FloatingGesture.Drag -> floatingKeyboard.updateFloatingDrag(event.rawX, event.rawY)
+            FloatingGesture.Resize -> floatingKeyboard.updateFloatingResize(event.rawX)
+        }
+    }
+
+    private fun finishFloatingGesture(gesture: FloatingGesture) {
+        when (gesture) {
+            FloatingGesture.Drag -> floatingKeyboard.endFloatingDrag()
+            FloatingGesture.Resize -> floatingKeyboard.endFloatingResize()
+        }
+    }
+
+    private fun cancelFloatingGesture(gesture: FloatingGesture) {
+        when (gesture) {
+            FloatingGesture.Drag -> floatingKeyboard.cancelFloatingDrag()
+            FloatingGesture.Resize -> floatingKeyboard.cancelFloatingResize()
+        }
+    }
+
+    private fun resetFloatingGesture() {
+        pendingFloatingGesture = null
+        floatingGestureActive = false
+    }
+
+    override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+        val action = ev.actionMasked
+        if (action == MotionEvent.ACTION_DOWN) {
+            pendingFloatingGesture = detectFloatingGesture(ev)
+            floatingGestureActive = false
+            gestureDownRawX = ev.rawX
+            gestureDownRawY = ev.rawY
+            return false
+        }
+        val gesture = pendingFloatingGesture ?: return false
+        when (action) {
+            MotionEvent.ACTION_MOVE -> {
+                if (floatingGestureActive) return true
+                if (!hasPassedTouchSlop(ev)) return false
+                floatingGestureActive = startFloatingGesture(gesture, ev)
+                if (!floatingGestureActive) {
+                    resetFloatingGesture()
+                    return false
+                }
+                return true
+            }
+
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (floatingGestureActive) return true
+                resetFloatingGesture()
+                return false
+            }
+        }
+        return false
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        val gesture = pendingFloatingGesture ?: return super.onTouchEvent(event)
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                floatingGestureActive = false
+                return true
+            }
+
+            MotionEvent.ACTION_MOVE -> {
+                if (!floatingGestureActive) {
+                    if (!hasPassedTouchSlop(event)) return true
+                    floatingGestureActive = startFloatingGesture(gesture, event)
+                    if (!floatingGestureActive) {
+                        resetFloatingGesture()
+                        return false
+                    }
+                    return true
+                }
+                updateFloatingGesture(gesture, event)
+                return true
+            }
+
+            MotionEvent.ACTION_UP -> {
+                if (floatingGestureActive) finishFloatingGesture(gesture)
+                resetFloatingGesture()
+                return true
+            }
+
+            MotionEvent.ACTION_CANCEL -> {
+                if (floatingGestureActive) cancelFloatingGesture(gesture)
+                resetFloatingGesture()
+                return true
+            }
+        }
+        return true
+    }
 
     override fun onSizeChanged(
         w: Int,
@@ -402,12 +661,22 @@ class InputView(
         }
     }
 
+    private fun syncFloatingState() {
+        val state = floatingKeyboard.isActive to floatingKeyboard.isCollapsed
+        inputBar.setFloatingState(state.first, state.second)
+        if (lastFloatingState != state) {
+            lastFloatingState = state
+            broadcaster.onFloatingStateChanged(state.first, state.second)
+        }
+    }
+
     /** Scales the bar and paddings; the keys are rebuilt after the gesture. */
     private fun applyFloatingChrome() {
-        floatingKeyboard.applyChromeScale()
+        floatingKeyboard.applyScale()
         floatingKeyboard.setBaseFixedCardHeight(floatingBaseFixedHeightPx)
         val inputBarHeight = barSlotHeightPx
         pageHost.setBarHeight(inputBarHeight)
+        inputBar.setFloatingScale(floatingKeyboard.scalePercent)
         bottomPaddingSpace.updateLayoutParams {
             height = keyboardBottomPaddingPx
         }
@@ -422,10 +691,9 @@ class InputView(
     }
 
     private fun updateKeyboardSize() {
-        floatingKeyboard.updatePreeditParent()
         applyFloatingChrome()
-        inputBar.setFloatingActive(floatingKeyboard.isActive)
         floatingKeyboard.applyFloatingCollapsedState()
+        syncFloatingState()
         if (floatingKeyboard.isActive) {
             floatingKeyboard.applyFloatingGeometry()
         } else {
@@ -461,7 +729,12 @@ class InputView(
 
     /** Forgets a manual landscape dock once the input view is hidden. */
     fun onInputViewHidden() {
+        if (floatingGestureActive) {
+            pendingFloatingGesture?.let(::cancelFloatingGesture)
+        }
+        resetFloatingGesture()
         floatingKeyboard.onInputViewHidden()
+        preedit.dismissTouchWindow()
     }
 
     fun updateEnterKeyLabel(info: EditorInfo) {
@@ -524,9 +797,14 @@ class InputView(
         candidateSession.dispose()
         popup.root.removeAllViews()
         broadcaster.clear()
-        // A drag or resize may be interrupted by the window going away; the
-        // next layout must not treat the card as still being changed.
+        resetFloatingGesture()
         floatingKeyboard.onDetachedFromWindow()
+        preedit.dismissTouchWindow()
         super.onDetachedFromWindow()
+    }
+
+    companion object {
+        private const val DRAG_BORDER_ZONE_DP = 12
+        private const val RESIZE_CORNER_DP = 32
     }
 }

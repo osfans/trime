@@ -19,17 +19,11 @@ import kotlin.math.roundToInt
 internal object FloatingKeyboardGeometry {
     const val MIN_WIDTH_PERCENT = 20
 
-    /** The default upper bound, used when no larger cap is supplied. */
-    const val MAX_WIDTH_PERCENT = 100
-
     /**
      * The absolute upper bound for the scale. The floating card may grow past
      * the portrait width in landscape, but not without limit.
      */
     const val ABSOLUTE_MAX_WIDTH_PERCENT = 300
-
-    /** The strip at the top of the card that holds the drag pill and controls. */
-    const val DRAG_HANDLE_HEIGHT_DP = 32
 
     /** Scales a dimension by the floating scale, keeping the card's ratio. */
     fun scaledDimension(
@@ -42,34 +36,36 @@ internal object FloatingKeyboardGeometry {
     /**
      * The key area height of the floating card.
      *
-     * At 100% the card uses exactly the docked portrait keyboard height. The
-     * drag handle is added above this area instead of being taken out of it.
      * [scalePercent] scales the key area together with the card width, which
      * keeps the keyboard's proportions when the user resizes it. It may exceed
      * 100% in landscape, up to [ABSOLUTE_MAX_WIDTH_PERCENT].
      */
     fun floatingKeyHeight(
         keyboardHeight: Int,
-        scalePercent: Int = 100,
+        scalePercent: Int,
     ): Int = scaledDimension(keyboardHeight, scalePercent).coerceAtLeast(1)
 
     /**
-     * The largest scale that fits both limits. [overlayHeight] is the part of
-     * the card that may overlap the top edge; [unscaledFixedHeight] is content
-     * that does not scale, such as the preedit row.
+     * The fixed height of the floating card at 100%, excluding the key area.
+     *
+     * The top chrome is either the input bar or the card controls strip,
+     * depending on whether the current page actually shows the bar.
      */
+    fun fixedCardHeight(
+        barVisible: Boolean,
+        barHeight: Int,
+        controlsHeight: Int,
+        bottomPadding: Int,
+    ): Int = (if (barVisible) barHeight else controlsHeight) + bottomPadding
+
     fun maxScalePercent(
         widthPercent: Int,
         availableHeight: Int,
         baseCardHeight: Int,
-        unscaledFixedHeight: Int = 0,
-        overlayHeight: Int = 0,
     ): Int {
         val widthLimit = widthPercent.coerceIn(MIN_WIDTH_PERCENT, ABSOLUTE_MAX_WIDTH_PERCENT)
         if (availableHeight <= 0 || baseCardHeight <= 0) return widthLimit
-        val scaledCardHeight = (baseCardHeight - overlayHeight).coerceAtLeast(1)
-        val usableHeight = (availableHeight - unscaledFixedHeight).coerceAtLeast(1)
-        val heightLimit = (usableHeight * 100f / scaledCardHeight).toInt()
+        val heightLimit = (availableHeight * 100f / baseCardHeight).toInt()
         return minOf(widthLimit, heightLimit)
             .coerceIn(MIN_WIDTH_PERCENT, ABSOLUTE_MAX_WIDTH_PERCENT)
     }
@@ -116,8 +112,8 @@ internal object FloatingKeyboardGeometry {
     fun widthFor(
         containerWidth: Int,
         percent: Int,
-        minWidth: Int = 0,
-        maxWidth: Int = containerWidth,
+        minWidth: Int,
+        maxWidth: Int,
     ): Int {
         if (containerWidth <= 0) return 0
         val clampedPercent = percent.coerceIn(MIN_WIDTH_PERCENT, ABSOLUTE_MAX_WIDTH_PERCENT)
@@ -128,17 +124,10 @@ internal object FloatingKeyboardGeometry {
         return width.coerceIn(min, max)
     }
 
-    /**
-     * The percentage of [containerWidth] that [width] represents, for saving
-     * a width that was chosen by dragging.
-     *
-     * [maxPercent] is the largest percentage the caller allows. It defaults to
-     * [MAX_WIDTH_PERCENT] and cannot exceed [ABSOLUTE_MAX_WIDTH_PERCENT].
-     */
     fun percentFor(
         containerWidth: Int,
         width: Int,
-        maxPercent: Int = MAX_WIDTH_PERCENT,
+        maxPercent: Int,
     ): Int {
         if (containerWidth <= 0 || width <= 0) return MIN_WIDTH_PERCENT
         val max = maxPercent.coerceIn(MIN_WIDTH_PERCENT, ABSOLUTE_MAX_WIDTH_PERCENT)
@@ -229,13 +218,6 @@ internal object FloatingKeyboardGeometry {
         return translation.coerceIn(min, max)
     }
 
-    /**
-     * Snaps the view to the closest anchor, if it is close enough to one.
-     *
-     * The anchors are the edges of the available space and, when
-     * [includeCentre] is set, its middle. The view only moves when it is
-     * within [threshold] pixels of an anchor.
-     */
     fun snapTranslation(
         translation: Float,
         containerStart: Int,
@@ -244,9 +226,16 @@ internal object FloatingKeyboardGeometry {
         basePosition: Int,
         threshold: Int,
         includeCentre: Boolean = false,
+        allowStartOverflow: Boolean = false,
     ): Float {
         if (containerEnd <= containerStart || viewSize <= 0) return translation
-        if (viewSize > containerEnd - containerStart) return translation
+        if (viewSize > containerEnd - containerStart) {
+            return if (allowStartOverflow) {
+                (containerEnd - viewSize - basePosition).toFloat()
+            } else {
+                translation
+            }
+        }
         val anchors =
             buildList {
                 add(containerStart)
@@ -261,7 +250,7 @@ internal object FloatingKeyboardGeometry {
     }
 
     /** The anchor closest to [position], or [position] itself if none is near. */
-    fun snapToNearest(
+    private fun snapToNearest(
         position: Int,
         anchors: List<Int>,
         threshold: Int,

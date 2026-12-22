@@ -70,19 +70,9 @@ class AlwaysUi(
 
     val inlineSuggestionsUi = InlineSuggestionsUi(ctx)
 
-    val hideKeyboardButton = ToolButton(ctx, R.drawable.ic_baseline_arrow_drop_down_24, scope)
-
-    val floatingToggleButton = ToolButton(ctx, R.drawable.ic_baseline_picture_in_picture_alt_24, scope)
-
-    private val rightMostButton =
-        ViewAnimator(ctx).apply {
-            add(hideKeyboardButton, lParams(matchParent, matchParent))
-            buttonsUi.firstButton?.let { add(it, lParams(matchParent, matchParent)) }
-        }
-
     private val leftMostButton = toolButton(
         theme.toolBar.primaryButton,
-        R.drawable.ic_baseline_more_horiz_24,
+        R.drawable.ic_sym_more_horiz_24,
     )
 
     private val animator =
@@ -95,6 +85,7 @@ class AlwaysUi(
     override val root: ConstraintLayout = constraintLayout {
         val (leftWidth, leftHeight) = buttonsUi.getButtonSize(theme.toolBar.primaryButton)
         val (rightWidth, rightHeight) = buttonsUi.getButtonSize(theme.toolBar.buttons.firstOrNull())
+        val firstButton = buttonsUi.firstButton
 
         add(
             leftMostButton,
@@ -103,31 +94,23 @@ class AlwaysUi(
                 centerVertically()
             },
         )
-        add(
-            floatingToggleButton,
-            lParams(rightWidth, rightHeight) {
-                before(rightMostButton)
-                centerVertically()
-            },
-        )
-        add(
-            rightMostButton,
-            lParams(rightWidth, rightHeight) {
-                endOfParent()
-                centerVertically()
-            },
-        )
+        if (firstButton != null) {
+            add(
+                firstButton,
+                lParams(rightWidth, rightHeight) {
+                    endOfParent()
+                    centerVertically()
+                },
+            )
+        }
         add(
             animator,
             lParams(matchConstraints, matchParent) {
                 after(leftMostButton)
-                before(floatingToggleButton)
-                endOfParent()
+                if (firstButton != null) before(firstButton) else endOfParent()
                 centerVertically()
             },
         )
-    }.apply {
-        updateRightMostButton(State.Toolbar)
     }
 
     fun updateButtonsStyle(option: String, enabled: Boolean) {
@@ -146,43 +129,14 @@ class AlwaysUi(
         Timber.d("Switch always ui to $state")
         animator.displayedChild = state.ordinal
         currentState = state
-        updateRightMostButton(state)
         updateLeftMostButton(state)
     }
 
     /** Restyles the toolbar area after a scheme switch. */
     fun refreshColors() {
         leftMostButton.refreshColors()
-        hideKeyboardButton.refreshColors()
-        floatingToggleButton.refreshColors()
         buttonsUi.refreshColors()
         clipboardUi.refreshColors()
-    }
-
-    /**
-     * The toggle stays in the same place in both modes and switches between
-     * floating the docked keyboard and docking the floating card.
-     */
-    fun setFloatingActive(active: Boolean) {
-        floatingToggleButton.apply {
-            setIcon(
-                if (active) {
-                    R.drawable.ic_baseline_dock_to_bottom_24
-                } else {
-                    R.drawable.ic_baseline_picture_in_picture_alt_24
-                },
-            )
-            contentDescription =
-                ctx.getString(
-                    if (active) R.string.floating_keyboard_dock else R.string.floating_keyboard_float,
-                )
-        }
-    }
-
-    private fun updateRightMostButton(state: State) {
-        val hasFirstButton = buttonsUi.firstButton != null
-        val showFirst = hasFirstButton && (theme.toolBar.buttons.isNotEmpty() || state != State.Toolbar)
-        rightMostButton.displayedChild = if (showFirst) 1 else 0
     }
 
     private fun updateLeftMostButton(state: State) {

@@ -600,6 +600,9 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
     val isFloatingKeyboardActive: Boolean
         get() = inputView?.isFloatingKeyboardActive == true
 
+    val isFloatingKeyboardCollapsed: Boolean
+        get() = inputView?.isFloatingKeyboardCollapsed == true
+
     /**
      * Re-evaluates the IME window insets. A floating keyboard moves without
      * changing the window size, so a layout pass is needed for the system to
@@ -612,6 +615,24 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
 
     fun requestFloatingMode(floating: Boolean) {
         inputView?.setFloatingMode(floating)
+    }
+
+    fun requestFloatingCollapsed(collapsed: Boolean) {
+        inputView?.setFloatingCollapsed(collapsed)
+    }
+
+    fun requestFloatingResizeStart(rawX: Float): Boolean = inputView?.beginFloatingResize(rawX) == true
+
+    fun requestFloatingResize(rawX: Float) {
+        inputView?.updateFloatingResize(rawX)
+    }
+
+    fun requestFloatingResizeEnd() {
+        inputView?.endFloatingResize()
+    }
+
+    fun requestFloatingResizeCancel() {
+        inputView?.cancelFloatingResize()
     }
 
     override fun onComputeInsets(outInsets: Insets) {

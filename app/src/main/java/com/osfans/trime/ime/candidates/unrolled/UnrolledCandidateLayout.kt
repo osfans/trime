@@ -52,7 +52,7 @@ class UnrolledCandidateLayout(
             isVerticalScrollBarEnabled = false
         }
 
-    val backButton = stripButton(R.drawable.ic_baseline_arrow_back_24, R.string.candidates_collapse)
+    val backButton = stripButton(R.drawable.ic_sym_arrow_back_24, R.string.candidates_collapse)
 
     val backspaceButton =
         stripButton(R.drawable.ic_baseline_backspace_24, R.string.candidates_backspace).apply {
@@ -60,8 +60,8 @@ class UnrolledCandidateLayout(
             isRepeatable = true
         }
 
-    val pageUpBtn = stripButton(R.drawable.ic_baseline_expand_less_24, R.string.candidates_page_up)
-    val pageDnBtn = stripButton(R.drawable.ic_baseline_expand_more_24, R.string.candidates_page_down)
+    val pageUpBtn = stripButton(R.drawable.ic_sym_expand_less_24, R.string.candidates_page_up)
+    val pageDnBtn = stripButton(R.drawable.ic_sym_expand_more_24, R.string.candidates_page_down)
 
     private val buttons = listOf(backButton, backspaceButton, pageUpBtn, pageDnBtn)
 

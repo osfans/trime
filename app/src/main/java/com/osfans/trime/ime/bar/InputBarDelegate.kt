@@ -8,18 +8,20 @@ package com.osfans.trime.ime.bar
 import android.os.Build
 import android.util.Size
 import android.view.ContextThemeWrapper
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InlineSuggestion
 import android.view.inputmethod.InlineSuggestionsResponse
+import android.widget.LinearLayout
 import android.widget.ViewAnimator
 import android.widget.inline.InlineContentView
 import androidx.annotation.Keep
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
+import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
-import com.osfans.trime.R
 import com.osfans.trime.core.Candidates
 import com.osfans.trime.core.RimeMessage
 import com.osfans.trime.daemon.RimeConnection
@@ -31,12 +33,12 @@ import com.osfans.trime.data.theme.Theme
 import com.osfans.trime.data.theme.ThemeScope
 import com.osfans.trime.ime.bar.ui.AlwaysUi
 import com.osfans.trime.ime.bar.ui.CandidateUi
+import com.osfans.trime.ime.bar.ui.FloatingBarControls
 import com.osfans.trime.ime.bar.ui.TabUi
 import com.osfans.trime.ime.broadcast.InputBroadcastReceiver
 import com.osfans.trime.ime.candidates.compact.CompactCandidateDelegate
 import com.osfans.trime.ime.core.TrimeInputMethodService
 import com.osfans.trime.ime.keyboard.CommonKeyboardActionListener
-import com.osfans.trime.ime.keyboard.KeyBehavior
 import com.osfans.trime.ime.page.InputNavigator
 import com.osfans.trime.ime.page.InputPage
 import com.osfans.trime.ime.page.InputRoute
@@ -128,10 +130,18 @@ class InputBarDelegate(override val di: DI) :
         alwaysUi.updateState(newState)
     }
 
-    private val swipeDownHideKeyboardCallback: ((KeyBehavior) -> Unit) = { d ->
-        if (d == KeyBehavior.SWIPE_DOWN) {
-            service.requestHideSelf(0)
-        }
+    private val floatingControls by lazy {
+        FloatingBarControls(
+            ctx = context,
+            scope = scope,
+            buttonSize = context.dp(themedHeight),
+            onDockClick = { service.requestFloatingMode(!service.isFloatingKeyboardActive) },
+            onToggleCollapse = service::requestFloatingCollapsed,
+            onResizeStart = service::requestFloatingResizeStart,
+            onResizeMove = service::requestFloatingResize,
+            onResizeEnd = service::requestFloatingResizeEnd,
+            onResizeCancel = service::requestFloatingResizeCancel,
+        )
     }
 
     private val alwaysUi: AlwaysUi by lazy {
@@ -145,16 +155,6 @@ class InputBarDelegate(override val di: DI) :
                 navigator.open(InputRoute.Switches)
             }
         }.apply {
-            hideKeyboardButton.apply {
-                setOnClickListener { service.requestHideSelf(0) }
-                onSwipe = swipeDownHideKeyboardCallback
-            }
-            floatingToggleButton.apply {
-                contentDescription = context.getString(R.string.floating_keyboard_float)
-                setOnClickListener {
-                    service.requestFloatingMode(!service.isFloatingKeyboardActive)
-                }
-            }
             clipboardUi.suggestionView.apply {
                 setOnClickListener {
                     val content = ClipboardHelper.lastEntity?.text
@@ -174,6 +174,24 @@ class InputBarDelegate(override val di: DI) :
         }
     }
 
+    private var floatingKeyboardActive = false
+
+    fun setFloatingState(floating: Boolean, collapsed: Boolean) {
+        floatingKeyboardActive = floating
+        floatingControls.setFloatingState(floating, collapsed)
+        updateFloatingControlsVisibility()
+    }
+
+    private fun updateFloatingControlsVisibility() {
+        floatingControls.root.isVisible =
+            floatingKeyboardActive ||
+            barStateMachine.currentState == InputBarStateMachine.State.Always
+    }
+
+    fun setFloatingScale(scalePercent: Int) {
+        floatingControls.setScale(scalePercent)
+    }
+
     private fun dismissClipboardSuggestion() {
         clipboardTimeoutJob?.cancel()
         clipboardTimeoutJob = null
@@ -182,11 +200,7 @@ class InputBarDelegate(override val di: DI) :
     }
 
     private val candidateUi by lazy {
-        CandidateUi(context, scope, candidate.view).apply {
-            unrollButton.apply {
-                onSwipe = swipeDownHideKeyboardCallback
-            }
-        }
+        CandidateUi(context, scope, candidate.view)
     }
 
     private val tabUi by lazy {
@@ -198,15 +212,10 @@ class InputBarDelegate(override val di: DI) :
             switchUiByState(it)
         }
 
-    private fun initUnrollButton() {
+    init {
         candidateUi.unrollButton.setOnClickListener {
             navigator.open(InputRoute.Candidates)
         }
-        candidateUi.unrollButton.setIcon(R.drawable.ic_baseline_expand_more_24)
-    }
-
-    init {
-        initUnrollButton()
         candidate.onCanExpandChanged = { enabled ->
             candidateUi.unrollButton.visibility = if (enabled) View.VISIBLE else View.INVISIBLE
         }
@@ -221,25 +230,19 @@ class InputBarDelegate(override val di: DI) :
 
     private fun switchUiByState(state: InputBarStateMachine.State) {
         val index = state.ordinal
-        if (view.displayedChild == index) return
-        val new = view.getChildAt(index)
+        if (barAnimator.displayedChild == index) return
+        val new = barAnimator.getChildAt(index)
         if (new != tabUi.root) {
             tabUi.setBackButtonOnClickListener { }
             tabUi.setTitle("")
             tabUi.removeExternal()
         }
-        view.displayedChild = index
+        barAnimator.displayedChild = index
+        updateFloatingControlsVisibility()
     }
 
-    val view by lazy {
+    private val barAnimator by lazy {
         ViewAnimator(context).apply {
-            background =
-                scope.decorDrawable(
-                    "candidate_background",
-                    "candidate_border_color",
-                    dp(theme.style.candidateBorder),
-                    dp(theme.style.candidateBorderRound),
-                )
             add(alwaysUi.root, lParams(matchParent, matchParent))
             add(candidateUi.root, lParams(matchParent, matchParent))
             add(tabUi.root, lParams(matchParent, matchParent))
@@ -250,8 +253,29 @@ class InputBarDelegate(override val di: DI) :
         }
     }
 
-    fun setFloatingActive(active: Boolean) {
-        alwaysUi.setFloatingActive(active)
+    val view by lazy {
+        LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background =
+                scope.decorDrawable(
+                    "candidate_background",
+                    "candidate_border_color",
+                    dp(theme.style.candidateBorder),
+                    dp(theme.style.candidateBorderRound),
+                )
+            addView(
+                barAnimator,
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f),
+            )
+            addView(
+                floatingControls.root,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                ),
+            )
+        }
     }
 
     /** Restyles the bar after a scheme switch without rebuilding its views. */
@@ -268,6 +292,7 @@ class InputBarDelegate(override val di: DI) :
         // the inline candidate rows live inside candidateUi and re-bind via the delegate
         candidate.refreshColors()
         tabUi.refreshColors()
+        floatingControls.refreshColors()
     }
 
     override fun onStartInput(info: EditorInfo) {

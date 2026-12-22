@@ -23,7 +23,7 @@ class FloatingBarControls(
     private val scope: ThemeScope,
     private val buttonSize: Int,
     private val onDockClick: () -> Unit,
-    private val onExpandClick: () -> Unit,
+    private val onToggleCollapse: (Boolean) -> Unit,
     private val onResizeStart: (Float) -> Boolean,
     private val onResizeMove: (Float) -> Unit,
     private val onResizeEnd: () -> Unit,
@@ -35,11 +35,11 @@ class FloatingBarControls(
             isVisible = false
         }
 
-    private val expandButton =
-        ToolButton(ctx, R.drawable.ic_sym_expand_more_24, scope).apply {
-            contentDescription = ctx.getString(R.string.floating_keyboard_expand)
+    private val collapseExpandButton =
+        ToolButton(ctx, R.drawable.ic_sym_expand_less_24, scope).apply {
+            contentDescription = ctx.getString(R.string.floating_keyboard_collapse)
             isVisible = false
-            setOnClickListener { onExpandClick() }
+            setOnClickListener { onToggleCollapse(!collapsed) }
         }
 
     private val dockButton =
@@ -52,18 +52,19 @@ class FloatingBarControls(
         LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            listOf(scaleButton, expandButton, dockButton).forEach { button ->
+            listOf(scaleButton, collapseExpandButton, dockButton).forEach { button ->
                 addView(button, LinearLayout.LayoutParams(buttonSize, buttonSize))
             }
         }
 
     private var currentScale = 100
+    private var collapsed = false
 
     fun setScale(scalePercent: Int) {
         if (scalePercent == currentScale) return
         currentScale = scalePercent
         val size = FloatingKeyboardGeometry.scaledDimension(buttonSize, scalePercent)
-        listOf(scaleButton, expandButton, dockButton).forEach { button ->
+        listOf(scaleButton, collapseExpandButton, dockButton).forEach { button ->
             button.updateLayoutParams<LinearLayout.LayoutParams> {
                 width = size
                 height = size
@@ -76,8 +77,16 @@ class FloatingBarControls(
         floating: Boolean,
         collapsed: Boolean,
     ) {
+        this.collapsed = collapsed
         scaleButton.isVisible = floating && !collapsed
-        expandButton.isVisible = floating && collapsed
+        collapseExpandButton.isVisible = floating
+        collapseExpandButton.setIcon(
+            if (collapsed) R.drawable.ic_sym_expand_more_24 else R.drawable.ic_sym_expand_less_24,
+        )
+        collapseExpandButton.contentDescription =
+            ctx.getString(
+                if (collapsed) R.string.floating_keyboard_expand else R.string.floating_keyboard_collapse,
+            )
         dockButton.setIcon(
             if (floating) R.drawable.ic_sym_dock_to_bottom_24 else R.drawable.ic_sym_picture_in_picture_alt_24,
         )
@@ -89,7 +98,7 @@ class FloatingBarControls(
 
     fun refreshColors() {
         scaleButton.refreshColors()
-        expandButton.refreshColors()
+        collapseExpandButton.refreshColors()
         dockButton.refreshColors()
     }
 }
@@ -112,15 +121,19 @@ private class ScaleToolButton(
                 downRawX = event.rawX
                 dragging = false
                 isPressed = true
+                // Keep the floating card's bar drag from taking over this resize gesture.
+                parent?.requestDisallowInterceptTouchEvent(true)
                 return true
             }
 
             MotionEvent.ACTION_MOVE -> {
-                if (!dragging && abs(event.rawX - downRawX) > touchSlop) {
-                    dragging = onResizeStart(downRawX)
+                if (!dragging) {
+                    if (abs(event.rawX - downRawX) <= touchSlop) return true
+                    dragging = onResizeStart(event.rawX)
                     if (dragging) parent?.requestDisallowInterceptTouchEvent(true)
+                    return true
                 }
-                if (dragging) onResizeMove(event.rawX)
+                onResizeMove(event.rawX)
                 return true
             }
 
@@ -128,10 +141,10 @@ private class ScaleToolButton(
                 isPressed = false
                 if (dragging) {
                     onResizeEnd()
-                    parent?.requestDisallowInterceptTouchEvent(false)
                 } else {
                     performClick()
                 }
+                parent?.requestDisallowInterceptTouchEvent(false)
                 dragging = false
                 return true
             }
@@ -140,8 +153,8 @@ private class ScaleToolButton(
                 isPressed = false
                 if (dragging) {
                     onResizeCancel()
-                    parent?.requestDisallowInterceptTouchEvent(false)
                 }
+                parent?.requestDisallowInterceptTouchEvent(false)
                 dragging = false
                 return true
             }

@@ -32,7 +32,7 @@ class CandidateUi(
     private val theme: Theme get() = scope.theme
 
     val unrollButton =
-        ToolButton(ctx, R.drawable.ic_baseline_expand_more_24, scope).apply {
+        ToolButton(ctx, R.drawable.ic_sym_expand_more_24, scope).apply {
             visibility = View.INVISIBLE
         }
 

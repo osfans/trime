@@ -72,4 +72,11 @@ class InputBroadcaster : InputBroadcastReceiver {
     override fun onEnterKeyLabelUpdate(label: String) {
         receivers.forEach { it.onEnterKeyLabelUpdate(label) }
     }
+
+    override fun onFloatingStateChanged(
+        floating: Boolean,
+        collapsed: Boolean,
+    ) {
+        receivers.forEach { it.onFloatingStateChanged(floating, collapsed) }
+    }
 }
