@@ -320,8 +320,15 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
                                         ctrl = it.modifiers.ctrl,
                                         meta = it.modifiers.meta,
                                     )
+                                val inputType = currentInputEditorInfo?.inputType ?: InputType.TYPE_NULL
                                 val text =
-                                    resolveVirtualKeyCommitText(it.value.value, keyCode, it.modifiers, metaState) { code, meta ->
+                                    resolveVirtualKeyCommitText(
+                                        it.value.value,
+                                        keyCode,
+                                        it.modifiers,
+                                        metaState,
+                                        inputType,
+                                    ) { code, meta ->
                                         virtualKeyCharacterMap.get(code, meta)
                                     }
                                 if (text != null) {
@@ -1204,16 +1211,18 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
 /**
  * Resolves an unhandled virtual keyboard key event into printable text for
  * `InputConnection.commitText`, or returns `null` when it must be forwarded via
- * `InputConnection.sendKeyEvent` (control keys, navigation keys, modifier shortcuts,
- * or combining dead keys).
+ * `InputConnection.sendKeyEvent` (`TYPE_NULL` editors, control keys, navigation keys,
+ * modifier shortcuts, or combining dead keys).
  */
 internal fun resolveVirtualKeyCommitText(
     value: Int,
     keyCode: Int,
     modifiers: KeyModifiers,
     metaState: Int,
+    inputType: Int = InputType.TYPE_CLASS_TEXT,
     unicodeLookup: (keyCode: Int, metaState: Int) -> Int,
 ): String? {
+    if (inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_NULL) return null
     if (modifiers.ctrl || modifiers.alt || modifiers.meta) return null
 
     val needsMapLookup =
@@ -1226,7 +1235,8 @@ internal fun resolveVirtualKeyCommitText(
         val mapped = unicodeLookup(keyCode, metaState)
         val isCombining = mapped and KeyCharacterMap.COMBINING_ACCENT != 0
         return if (!isCombining &&
-            mapped >= 0x20 &&
+            mapped > 0 &&
+            !Character.isISOControl(mapped) &&
             mapped != KeyCharacterMap.HEX_INPUT.code &&
             mapped != KeyCharacterMap.PICKER_DIALOG_INPUT.code
         ) {

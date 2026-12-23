@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 package com.osfans.trime.ime.core
 
+import android.text.InputType
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import com.osfans.trime.core.KeyModifier
@@ -15,10 +16,10 @@ class VirtualKeyCommitTextTest :
         }
 
         "plain printable ASCII characters and space commit directly" {
-            resolveVirtualKeyCommitText('a'.code, KeyEvent.KEYCODE_A, KeyModifiers.Empty, 0, noLookup) shouldBe "a"
-            resolveVirtualKeyCommitText('5'.code, KeyEvent.KEYCODE_5, KeyModifiers.Empty, 0, noLookup) shouldBe "5"
-            resolveVirtualKeyCommitText('.'.code, KeyEvent.KEYCODE_PERIOD, KeyModifiers.Empty, 0, noLookup) shouldBe "."
-            resolveVirtualKeyCommitText(' '.code, KeyEvent.KEYCODE_SPACE, KeyModifiers.Empty, 0, noLookup) shouldBe " "
+            resolveVirtualKeyCommitText('a'.code, KeyEvent.KEYCODE_A, KeyModifiers.Empty, 0, unicodeLookup = noLookup) shouldBe "a"
+            resolveVirtualKeyCommitText('5'.code, KeyEvent.KEYCODE_5, KeyModifiers.Empty, 0, unicodeLookup = noLookup) shouldBe "5"
+            resolveVirtualKeyCommitText('.'.code, KeyEvent.KEYCODE_PERIOD, KeyModifiers.Empty, 0, unicodeLookup = noLookup) shouldBe "."
+            resolveVirtualKeyCommitText(' '.code, KeyEvent.KEYCODE_SPACE, KeyModifiers.Empty, 0, unicodeLookup = noLookup) shouldBe " "
         }
 
         "uppercase ASCII letters with Shift commit directly without map lookup" {
@@ -27,14 +28,14 @@ class VirtualKeyCommitTextTest :
                 KeyEvent.KEYCODE_A,
                 KeyModifiers(KeyModifier.Shift),
                 KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON,
-                noLookup,
+                unicodeLookup = noLookup,
             ) shouldBe "A"
             resolveVirtualKeyCommitText(
                 'Z'.code,
                 KeyEvent.KEYCODE_Z,
                 KeyModifiers(KeyModifier.Shift),
                 KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON,
-                noLookup,
+                unicodeLookup = noLookup,
             ) shouldBe "Z"
         }
 
@@ -76,6 +77,8 @@ class VirtualKeyCommitTextTest :
                     KeyCharacterMap.HEX_INPUT.code,
                     KeyCharacterMap.PICKER_DIALOG_INPUT.code,
                     '\t'.code,
+                    0x7F,
+                    0x85,
                     0,
                 )
             for (mapped in invalidValues) {
@@ -88,15 +91,39 @@ class VirtualKeyCommitTextTest :
             val alt = KeyModifiers(KeyModifier.Alt)
             val meta = KeyModifiers(KeyModifier.Meta)
 
-            resolveVirtualKeyCommitText('c'.code, KeyEvent.KEYCODE_C, ctrl, ctrl.metaState, noLookup) shouldBe null
-            resolveVirtualKeyCommitText('a'.code, KeyEvent.KEYCODE_A, alt, alt.metaState, noLookup) shouldBe null
-            resolveVirtualKeyCommitText(' '.code, KeyEvent.KEYCODE_SPACE, meta, meta.metaState, noLookup) shouldBe null
+            resolveVirtualKeyCommitText('c'.code, KeyEvent.KEYCODE_C, ctrl, ctrl.metaState, unicodeLookup = noLookup) shouldBe null
+            resolveVirtualKeyCommitText('a'.code, KeyEvent.KEYCODE_A, alt, alt.metaState, unicodeLookup = noLookup) shouldBe null
+            resolveVirtualKeyCommitText(' '.code, KeyEvent.KEYCODE_SPACE, meta, meta.metaState, unicodeLookup = noLookup) shouldBe null
         }
 
         "non-printable control and navigation keys return null" {
             val shift = KeyModifiers(KeyModifier.Shift)
-            resolveVirtualKeyCommitText(0xFF08, KeyEvent.KEYCODE_DEL, KeyModifiers.Empty, 0, noLookup) shouldBe null
-            resolveVirtualKeyCommitText(0xFF1B, KeyEvent.KEYCODE_ESCAPE, KeyModifiers.Empty, 0, noLookup) shouldBe null
+            val caps = KeyModifiers(KeyModifier.Lock)
+            resolveVirtualKeyCommitText(0xFF08, KeyEvent.KEYCODE_DEL, KeyModifiers.Empty, 0, unicodeLookup = noLookup) shouldBe null
+            resolveVirtualKeyCommitText(0xFF1B, KeyEvent.KEYCODE_ESCAPE, KeyModifiers.Empty, 0, unicodeLookup = noLookup) shouldBe null
             resolveVirtualKeyCommitText(0xFF51, KeyEvent.KEYCODE_DPAD_LEFT, shift, shift.metaState) { _, _ -> 0 } shouldBe null
+            resolveVirtualKeyCommitText(0xFFFF, KeyEvent.KEYCODE_FORWARD_DEL, shift, shift.metaState) { _, _ -> 0x7F } shouldBe null
+            resolveVirtualKeyCommitText(0xFFFF, KeyEvent.KEYCODE_FORWARD_DEL, caps, caps.metaState) { _, _ -> 0x7F } shouldBe null
+        }
+
+        "TYPE_NULL editors always return null without map lookup" {
+            val shift = KeyModifiers(KeyModifier.Shift)
+            resolveVirtualKeyCommitText('a'.code, KeyEvent.KEYCODE_A, KeyModifiers.Empty, 0, InputType.TYPE_NULL, noLookup) shouldBe null
+            resolveVirtualKeyCommitText('5'.code, KeyEvent.KEYCODE_5, KeyModifiers.Empty, 0, InputType.TYPE_NULL, noLookup) shouldBe null
+            resolveVirtualKeyCommitText(' '.code, KeyEvent.KEYCODE_SPACE, KeyModifiers.Empty, 0, InputType.TYPE_NULL, noLookup) shouldBe null
+            resolveVirtualKeyCommitText('A'.code, KeyEvent.KEYCODE_A, shift, shift.metaState, InputType.TYPE_NULL, noLookup) shouldBe null
+            resolveVirtualKeyCommitText('1'.code, KeyEvent.KEYCODE_1, shift, shift.metaState, InputType.TYPE_NULL, noLookup) shouldBe null
+        }
+
+        "non-null input classes continue to commit printable text" {
+            val inputTypes =
+                listOf(
+                    InputType.TYPE_CLASS_TEXT,
+                    InputType.TYPE_CLASS_NUMBER,
+                    InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI,
+                )
+            for (inputType in inputTypes) {
+                resolveVirtualKeyCommitText('a'.code, KeyEvent.KEYCODE_A, KeyModifiers.Empty, 0, inputType, noLookup) shouldBe "a"
+            }
         }
     })
