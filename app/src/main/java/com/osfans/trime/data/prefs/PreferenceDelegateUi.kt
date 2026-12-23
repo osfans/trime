@@ -1,188 +1,112 @@
 /*
- * SPDX-FileCopyrightText: 2015 - 2024 Rime community
+ * SPDX-FileCopyrightText: 2015 - 2026 Rime community
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 package com.osfans.trime.data.prefs
 
 import android.content.Context
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.preference.EditTextPreference
-import androidx.preference.ListPreference
-import androidx.preference.Preference
-import androidx.preference.SwitchPreference
-import com.osfans.trime.ui.main.settings.DialogSeekBarPreference
-import com.osfans.trime.ui.main.settings.EditTextIntPreference
 
-abstract class PreferenceDelegateUi<T : Preference>(
+sealed class PreferenceDelegateUi<T : Any>(
     val key: String,
+    val delegate: PreferenceDelegate<T>,
+    @DrawableRes val icon: Int? = null,
+    @StringRes val section: Int? = null,
     private val enableUiOn: (() -> Boolean)? = null,
 ) {
-    abstract fun createUi(context: Context): T
-
     fun isEnabled() = enableUiOn?.invoke() ?: true
 
     class StringLike(
-        @StringRes
-        val title: Int,
+        @StringRes val title: Int,
         key: String,
-        val defaultValue: String,
-        @StringRes
-        val summary: Int? = null,
+        delegate: PreferenceDelegate<String>,
+        @StringRes val summary: Int? = null,
+        @DrawableRes icon: Int? = null,
+        @StringRes section: Int? = null,
         enableUiOn: (() -> Boolean)? = null,
-    ) : PreferenceDelegateUi<Preference>(key, enableUiOn) {
-        override fun createUi(context: Context) = Preference(context).apply {
-            key = this@StringLike.key
-            isIconSpaceReserved = false
-            isSingleLineTitle = false
-            setDefaultValue(defaultValue)
-            if (this@StringLike.summary != null) {
-                setSummary(this@StringLike.summary)
-            }
-            setTitle(this@StringLike.title)
-        }
+    ) : PreferenceDelegateUi<String>(key, delegate, icon, section, enableUiOn) {
+        fun setValue(value: String) = delegate.setValue(value)
     }
 
     class Switch(
-        @StringRes
-        val title: Int,
+        @StringRes val title: Int,
         key: String,
-        val defaultValue: Boolean,
-        @StringRes
-        val summary: Int? = null,
+        delegate: PreferenceDelegate<Boolean>,
+        @StringRes val summary: Int? = null,
+        @DrawableRes icon: Int? = null,
+        @StringRes section: Int? = null,
         enableUiOn: (() -> Boolean)? = null,
-    ) : PreferenceDelegateUi<SwitchPreference>(key, enableUiOn) {
-        override fun createUi(context: Context) = SwitchPreference(context).apply {
-            key = this@Switch.key
-            isIconSpaceReserved = false
-            isSingleLineTitle = false
-            setDefaultValue(defaultValue)
-            if (this@Switch.summary != null) {
-                setSummary(this@Switch.summary)
-            }
-            setTitle(this@Switch.title)
-        }
+    ) : PreferenceDelegateUi<Boolean>(key, delegate, icon, section, enableUiOn) {
+        fun setValue(value: Boolean) = delegate.setValue(value)
     }
 
     class StringList<T : Any>(
-        @StringRes
-        val title: Int,
+        @StringRes val title: Int,
         key: String,
-        val defaultValue: T,
-        val serializer: PreferenceDelegate.Serializer<T>,
+        delegate: PreferenceDelegate.SerializableDelegate<T>,
         val entryValues: List<T>,
-        @StringRes
-        val entryLabels: List<Int>,
+        @StringRes val entryLabels: List<Int>,
+        @DrawableRes icon: Int? = null,
+        @StringRes section: Int? = null,
         enableUiOn: (() -> Boolean)? = null,
-    ) : PreferenceDelegateUi<ListPreference>(key, enableUiOn) {
-        override fun createUi(context: Context) = ListPreference(context).apply {
-            key = this@StringList.key
-            isIconSpaceReserved = false
-            isSingleLineTitle = false
-            entryValues = this@StringList.entryValues.map { serializer.serialize(it) }.toTypedArray()
-            summaryProvider = ListPreference.SimpleSummaryProvider.getInstance()
-            setDefaultValue(serializer.serialize(defaultValue))
-            setTitle(this@StringList.title)
-            entries = this@StringList.entryLabels.map { context.getString(it) }.toTypedArray()
-            setDialogTitle(this@StringList.title)
-        }
+    ) : PreferenceDelegateUi<T>(key, delegate, icon, section, enableUiOn) {
+        fun setSelectedIndex(index: Int) = delegate.setValue(entryValues[index])
     }
 
-    class UniversalStringList<T : Any>(
-        @StringRes
-        val title: Int,
+    class UniversalStringList(
+        @StringRes val title: Int,
         key: String,
-        val defaultValue: T,
-        val entryValues: (() -> List<String>),
-        val entryLabels: ((Context) -> List<CharSequence>),
+        delegate: PreferenceDelegate<String>,
+        val entryValues: () -> List<String>,
+        val entryLabels: (Context) -> List<CharSequence>,
+        @DrawableRes icon: Int? = null,
+        @StringRes section: Int? = null,
         enableUiOn: (() -> Boolean)? = null,
-    ) : PreferenceDelegateUi<ListPreference>(key, enableUiOn) {
-        override fun createUi(context: Context) = ListPreference(context).apply {
-            key = this@UniversalStringList.key
-            isIconSpaceReserved = false
-            isSingleLineTitle = false
-            entryValues = this@UniversalStringList.entryValues().toTypedArray()
-            summaryProvider = ListPreference.SimpleSummaryProvider.getInstance()
-            setDefaultValue(defaultValue.toString())
-            setTitle(this@UniversalStringList.title)
-            entries = this@UniversalStringList.entryLabels(context).toTypedArray()
-            setDialogTitle(this@UniversalStringList.title)
-        }
+    ) : PreferenceDelegateUi<String>(key, delegate, icon, section, enableUiOn) {
+        fun setValue(value: String) = delegate.setValue(value)
     }
 
     class EditText(
-        @StringRes
-        val title: Int,
+        @StringRes val title: Int,
         key: String,
-        val defaultValue: String,
-        @StringRes
-        val message: Int? = null,
+        delegate: PreferenceDelegate<String>,
+        @StringRes val message: Int? = null,
+        @DrawableRes icon: Int? = null,
+        @StringRes section: Int? = null,
         enableUiOn: (() -> Boolean)? = null,
-    ) : PreferenceDelegateUi<EditTextPreference>(key, enableUiOn) {
-        override fun createUi(context: Context) = EditTextPreference(context).apply {
-            key = this@EditText.key
-            isIconSpaceReserved = false
-            isSingleLineTitle = false
-            summaryProvider = EditTextPreference.SimpleSummaryProvider.getInstance()
-            setDefaultValue(this@EditText.defaultValue)
-            setTitle(this@EditText.title)
-            setDialogTitle(this@EditText.title)
-            if (this@EditText.message != null) {
-                setDialogMessage(this@EditText.message)
-            }
-        }
+    ) : PreferenceDelegateUi<String>(key, delegate, icon, section, enableUiOn) {
+        fun setValue(value: String) = delegate.setValue(value)
     }
 
     class EditTextInt(
-        @StringRes
-        val title: Int,
+        @StringRes val title: Int,
         key: String,
-        val defaultValue: Int,
+        delegate: PreferenceDelegate<Int>,
         val min: Int,
         val max: Int,
         val unit: String = "",
+        @DrawableRes icon: Int? = null,
+        @StringRes section: Int? = null,
         enableUiOn: (() -> Boolean)? = null,
-    ) : PreferenceDelegateUi<EditTextPreference>(key, enableUiOn) {
-        override fun createUi(context: Context) = EditTextIntPreference(context).apply {
-            key = this@EditTextInt.key
-            isIconSpaceReserved = false
-            isSingleLineTitle = false
-            summaryProvider = EditTextIntPreference.SimpleSummaryProvider
-            setDefaultValue(this@EditTextInt.defaultValue)
-            setTitle(this@EditTextInt.title)
-            setDialogTitle(this@EditTextInt.title)
-            min = this@EditTextInt.min
-            max = this@EditTextInt.max
-            unit = this@EditTextInt.unit
-        }
+    ) : PreferenceDelegateUi<Int>(key, delegate, icon, section, enableUiOn) {
+        fun setValue(value: Int) = delegate.setValue(value)
     }
 
     class SeekBarInt(
-        @StringRes
-        val title: Int,
+        @StringRes val title: Int,
         key: String,
-        val defaultValue: Int,
+        delegate: PreferenceDelegate<Int>,
         val min: Int,
         val max: Int,
         val unit: String = "",
         val step: Int = 1,
-        @StringRes
-        val defaultLabel: Int? = null,
+        @StringRes val defaultLabel: Int? = null,
         val useMinAsDefault: Boolean = false,
+        @DrawableRes icon: Int? = null,
+        @StringRes section: Int? = null,
         enableUiOn: (() -> Boolean)? = null,
-    ) : PreferenceDelegateUi<DialogSeekBarPreference>(key, enableUiOn) {
-        override fun createUi(context: Context) = DialogSeekBarPreference(context).apply {
-            key = this@SeekBarInt.key
-            isIconSpaceReserved = false
-            isSingleLineTitle = false
-            summaryProvider = DialogSeekBarPreference.SimpleSummaryProvider
-            this@SeekBarInt.defaultLabel?.let { systemDefaultText = context.getString(it) }
-            setDefaultValue(this@SeekBarInt.defaultValue)
-            setTitle(this@SeekBarInt.title)
-            min = this@SeekBarInt.min
-            max = this@SeekBarInt.max
-            unit = this@SeekBarInt.unit
-            step = this@SeekBarInt.step
-            useMinAsDefault = this@SeekBarInt.useMinAsDefault
-        }
+    ) : PreferenceDelegateUi<Int>(key, delegate, icon, section, enableUiOn) {
+        fun setValue(value: Int) = delegate.setValue(value)
     }
 }

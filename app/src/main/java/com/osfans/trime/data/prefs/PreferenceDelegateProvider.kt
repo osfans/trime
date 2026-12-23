@@ -4,7 +4,6 @@
  */
 package com.osfans.trime.data.prefs
 
-import androidx.preference.PreferenceScreen
 import com.osfans.trime.util.WeakHashSet
 
 abstract class PreferenceDelegateProvider {
@@ -17,9 +16,6 @@ abstract class PreferenceDelegateProvider {
 
     val preferenceDelegatesUi: List<PreferenceDelegateUi<*>>
         get() = _preferenceDelegatesUi
-
-    open fun createUi(screen: PreferenceScreen) {
-    }
 
     fun interface OnChangeListener {
         fun onChange(key: String)

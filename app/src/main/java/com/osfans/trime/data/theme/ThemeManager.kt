@@ -7,11 +7,11 @@ package com.osfans.trime.data.theme
 
 import android.content.res.Configuration
 import androidx.core.content.edit
-import androidx.preference.PreferenceManager
 import com.osfans.trime.core.data.DataManager
 import com.osfans.trime.data.prefs.AppPrefs
 import com.osfans.trime.util.WeakHashSet
 import com.osfans.trime.util.appContext
+import com.osfans.trime.util.defaultSharedPreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
@@ -160,7 +160,7 @@ object ThemeManager {
 
     fun syncToDeviceEncryptedStorage() {
         val ctx = appContext.createDeviceProtectedStorageContext()
-        val sp = PreferenceManager.getDefaultSharedPreferences(ctx)
+        val sp = ctx.defaultSharedPreferences()
         sp.edit {
             prefs.preferenceDelegates.forEach {
                 it.value.putValueTo(this@edit)

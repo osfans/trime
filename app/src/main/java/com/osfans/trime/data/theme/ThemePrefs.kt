@@ -21,6 +21,8 @@ class ThemePrefs(
             SELECTED_THEME,
             "trime",
             R.string.selected_theme_summary,
+            icon = R.drawable.ic_sym_palette_24,
+            section = R.string.section_appearance,
         )
 
     val normalModeColor =
@@ -29,6 +31,8 @@ class ThemePrefs(
             NORMAL_MODE_COLOR,
             "default",
             R.string.normal_mode_color_summary,
+            icon = R.drawable.ic_sym_invert_colors_24,
+            section = R.string.section_appearance,
         )
 
     enum class NavbarBackground(
@@ -48,6 +52,8 @@ class ThemePrefs(
             } else {
                 NavbarBackground.COLOR_ONLY
             },
+            icon = R.drawable.ic_sym_dock_to_bottom_24,
+            section = R.string.section_appearance,
             enableUiOn = { Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM },
         ).apply {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
@@ -62,6 +68,8 @@ class ThemePrefs(
             R.string.follow_system_day_night_color,
             FOLLOW_SYSTEM_DAY_NIGHT,
             false,
+            icon = R.drawable.ic_sym_brightness_auto_24,
+            section = R.string.section_appearance,
         )
 
     companion object {

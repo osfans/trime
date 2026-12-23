@@ -18,7 +18,6 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.core.os.UserManagerCompat
-import androidx.preference.PreferenceManager
 import com.osfans.trime.crashreport.CrashNotification
 import com.osfans.trime.crashreport.CrashReport
 import com.osfans.trime.daemon.RimeDaemon
@@ -28,6 +27,7 @@ import com.osfans.trime.data.prefs.AppPrefs
 import com.osfans.trime.data.theme.ColorManager
 import com.osfans.trime.data.theme.ThemeManager
 import com.osfans.trime.receiver.RimeIntentReceiver
+import com.osfans.trime.util.defaultSharedPreferences
 import com.osfans.trime.util.isNightMode
 import com.osfans.trime.worker.BackgroundSyncWork
 import kotlinx.coroutines.CoroutineName
@@ -157,7 +157,7 @@ class TrimeApplication :
         val acraHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, e ->
             val crashTime = System.currentTimeMillis()
-            val sharedPrefs = PreferenceManager.getDefaultSharedPreferences(ctx)
+            val sharedPrefs = ctx.defaultSharedPreferences()
             val lastCrashTimePrefKey = "last_crash_time"
             val lastCrashTime = sharedPrefs.getLong(lastCrashTimePrefKey, -1L)
             sharedPrefs.edit(commit = true) {
@@ -211,7 +211,7 @@ class TrimeApplication :
                     },
                 )
             }
-            val sharedPreferences = PreferenceManager.getDefaultSharedPreferences(ctx)
+            val sharedPreferences = ctx.defaultSharedPreferences()
 
             Timber.d("isDirectBootMode=$isDirectBootMode")
 
