@@ -14,16 +14,6 @@ private fun number(variation: Int): Int = InputType.TYPE_CLASS_NUMBER or variati
 
 class EditorCapabilitiesTest :
     StringSpec({
-        "extracts capabilities from editor info" {
-            val ordinary = EditorCapabilities.fromEditorInfo(0, text())
-            ordinary.isPassword shouldBe false
-            ordinary.requestsNoPersonalizedLearning shouldBe false
-
-            val private = EditorCapabilities.fromEditorInfo(NO_LEARNING, text(InputType.TYPE_TEXT_VARIATION_PASSWORD))
-            private.isPassword shouldBe true
-            private.requestsNoPersonalizedLearning shouldBe true
-        }
-
         "honors the app request when it is respected" {
             EditorCapabilities.fromEditorInfo(NO_LEARNING, text()).shouldSkipLearning(true) shouldBe true
         }

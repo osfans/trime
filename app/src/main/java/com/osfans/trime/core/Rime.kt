@@ -60,14 +60,8 @@ class Rime :
 
     private val sharedInputState by AppPrefs.defaultInstance().general.sharedInputState
 
-    /**
-     * Client app the IME last asked for, null for the shared state. Kept across
-     * a maintenance round so the session can be restored once Rime is usable.
-     */
-    private var requestedPkgName: String? = null
-
-    /** Whether the requested editor must not learn; kept for restoration with [requestedPkgName]. */
-    private var requestedPrivateMode = false
+    /** Input context requested by the IME, kept across maintenance for restoration. */
+    private var requestedContext = InputContextRequest(pkgName = null, privateMode = false)
 
     /**
      * Session active in the native pool, or null when the native sessions were
@@ -91,8 +85,7 @@ class Rime :
                 }
 
                 override fun nativeFinalize() {
-                    exitRime()
-                    onSessionsDropped()
+                    exitRimeAndDropSessions()
                 }
             },
         )
@@ -152,8 +145,7 @@ class Rime :
         var engineRunning = false
         try {
             withRimeContext {
-                exitRime()
-                onSessionsDropped()
+                exitRimeAndDropSessions()
                 startRime(true)
                 engineRunning = true
             }
@@ -171,8 +163,7 @@ class Rime :
     }
 
     override suspend fun updateConfig() = withRimeContext {
-        exitRime()
-        onSessionsDropped()
+        exitRimeAndDropSessions()
         startRime(false)
         restoreRequestedSession()
     }
@@ -195,14 +186,7 @@ class Rime :
         registerRimeMessageHandler(syncHandler)
         val syncOk =
             try {
-                val started =
-                    withRimeContext {
-                        try {
-                            syncRimeUserData()
-                        } finally {
-                            onSessionsDropped()
-                        }
-                    }
+                val started = withRimeContext { syncAndDropSessions() }
                 started && withContext(Dispatchers.IO) {
                     withTimeout(5.minutes) {
                         syncFinished.await()
@@ -319,8 +303,8 @@ class Rime :
         getRimeOption(option)
     }
 
-    override suspend fun activateSession(pkgName: String?, privateMode: Boolean) {
-        withRimeContext { activateSessionInternal(pkgName, privateMode) }
+    override suspend fun activateSession(request: InputContextRequest) {
+        withRimeContext { activateSessionInternal(request) }
     }
 
     override fun isSessionPending(pkgName: String?): Boolean {
@@ -358,10 +342,9 @@ class Rime :
     /** Only per-app mode tells apps apart; otherwise every app shares a session. */
     private fun targetSessionOf(pkgName: String?): String? = if (sharedInputState.isPerApp()) pkgName else null
 
-    private fun activateSessionInternal(pkgName: String?, privateMode: Boolean): Boolean {
-        requestedPkgName = pkgName
-        requestedPrivateMode = privateMode
-        val target = targetSessionOf(pkgName)
+    private fun activateSessionInternal(request: InputContextRequest): Boolean {
+        requestedContext = request
+        val target = targetSessionOf(request.pkgName)
         val active = activeSession
         if (active != null && active.target == target) {
             applyPrivateMode()
@@ -422,9 +405,20 @@ class Rime :
     }
 
     private fun applyPrivateMode() {
-        if (getRimeOption(PRIVATE_MODE) != requestedPrivateMode) {
-            setRimeOption(PRIVATE_MODE, requestedPrivateMode)
+        if (getRimeOption(PRIVATE_MODE) != requestedContext.privateMode) {
+            setRimeOption(PRIVATE_MODE, requestedContext.privateMode)
         }
+    }
+
+    private fun exitRimeAndDropSessions() {
+        exitRime()
+        onSessionsDropped()
+    }
+
+    private fun syncAndDropSessions(): Boolean = try {
+        syncRimeUserData()
+    } finally {
+        onSessionsDropped()
     }
 
     private fun onSessionsDropped() {
@@ -436,13 +430,13 @@ class Rime :
     }
 
     private fun restoreRequestedSession() {
-        activateSessionInternal(requestedPkgName, requestedPrivateMode)
+        activateSessionInternal(requestedContext)
     }
 
     private fun ensureInputSession(): Boolean {
         val active = activeSession
-        if (active != null && active.target == targetSessionOf(requestedPkgName)) return true
-        return activateSessionInternal(requestedPkgName, requestedPrivateMode)
+        if (active != null && active.target == targetSessionOf(requestedContext.pkgName)) return true
+        return activateSessionInternal(requestedContext)
     }
 
     private fun startRime(fullCheck: Boolean) {

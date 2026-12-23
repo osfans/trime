@@ -35,6 +35,7 @@ import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
+import com.osfans.trime.core.InputContextRequest
 import com.osfans.trime.core.KeyModifiers
 import com.osfans.trime.core.KeyValue
 import com.osfans.trime.core.RimeApi
@@ -228,9 +229,7 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         }
     }
 
-    private fun privateModeOf(info: EditorInfo): Boolean = EditorCapabilities.fromEditorInfo(info).shouldSkipLearning(
-        prefs.general.respectPrivateInput.getValue(),
-    )
+    private fun privateModeOf(capabilities: EditorCapabilities): Boolean = capabilities.shouldSkipLearning(prefs.general.respectPrivateInput.getValue())
 
     private fun registerReceiver() {
         val intentFilter =
@@ -694,11 +693,12 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         composingText = ""
         Timber.d("onStartInput: restarting=$restarting")
         editorGeneration++
-        val isNullType = attribute.inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_NULL
+        val capabilities = EditorCapabilities.fromEditorInfo(attribute)
+        val isNullType = capabilities.isNullInputType
         val pkgName = resolvePackageName(attribute)
-        val privateMode = privateModeOf(attribute)
+        val privateMode = privateModeOf(capabilities)
         postRimeJob {
-            activateSession(pkgName, privateMode)
+            activateSession(InputContextRequest(pkgName, privateMode))
             if (restarting) {
                 // when input restarts in the same editor, clear previous composition
                 clearComposition()
@@ -733,9 +733,10 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         RimeDaemon.ensureRimeStarted()
         InputFeedbackManager.startInput()
         val pkgName = resolvePackageName(attribute)
-        val privateMode = privateModeOf(attribute)
+        val privateMode = privateModeOf(EditorCapabilities.fromEditorInfo(attribute))
+        val request = InputContextRequest(pkgName, privateMode)
         postRimeJob {
-            activateSession(pkgName, privateMode)
+            activateSession(request)
             updateRimeOption(this)
         }
         val (useVirtualKeyboard, useCandidatesView) =
@@ -750,7 +751,7 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
                 // instead of leaving the window empty.
                 val generation = editorGeneration
                 postRimeJob {
-                    activateSession(pkgName, privateMode)
+                    activateSession(request)
                     withContext(Dispatchers.Main) {
                         if (generation == editorGeneration) startInputView(attribute, restarting)
                     }

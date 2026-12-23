@@ -8,8 +8,8 @@ import android.view.inputmethod.EditorInfo
 internal data class EditorCapabilities(
     val isPassword: Boolean,
     val requestsNoPersonalizedLearning: Boolean,
+    val isNullInputType: Boolean,
 ) {
-    /** Whether input in this editor must not be learned by the IME. */
     fun shouldSkipLearning(respectAppRequest: Boolean): Boolean = isPassword || (respectAppRequest && requestsNoPersonalizedLearning)
 
     companion object {
@@ -21,6 +21,7 @@ internal data class EditorCapabilities(
         ): EditorCapabilities = EditorCapabilities(
             isPassword = isPasswordField(inputType),
             requestsNoPersonalizedLearning = imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0,
+            isNullInputType = inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_NULL,
         )
 
         private fun isPasswordField(inputType: Int): Boolean = when (inputType and InputType.TYPE_MASK_CLASS) {

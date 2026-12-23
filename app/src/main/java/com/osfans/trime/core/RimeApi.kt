@@ -7,6 +7,12 @@ package com.osfans.trime.core
 
 import kotlinx.coroutines.flow.SharedFlow
 
+/** Input context to activate: client app session (null for shared) and learning privacy. */
+data class InputContextRequest(
+    val pkgName: String?,
+    val privateMode: Boolean,
+)
+
 interface RimeApi {
     val messageFlow: SharedFlow<RimeMessage<*>>
 
@@ -25,14 +31,12 @@ interface RimeApi {
     suspend fun isEmpty(): Boolean
 
     /**
-     * Makes the session of [pkgName] the active one, creating it when
-     * needed; null asks for the session shared by every app. [privateMode]
-     * is applied to that session and remembered so it can be restored after
-     * a maintenance round. A no-op when that session and mode are already
-     * applied. A failure is only logged: the previous session stays active,
-     * so the next focus retries.
+     * Makes the session of [InputContextRequest.pkgName] active, creating it
+     * when needed, and applies [InputContextRequest.privateMode]. The request
+     * is remembered for restoration after maintenance. A failure only logs:
+     * the previous session stays active, so the next focus retries.
      */
-    suspend fun activateSession(pkgName: String?, privateMode: Boolean)
+    suspend fun activateSession(request: InputContextRequest)
 
     /**
      * Whether the session of [pkgName] still has to be activated, so the state
