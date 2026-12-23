@@ -66,16 +66,18 @@ class Rime :
      */
     private var requestedPkgName: String? = null
 
-    /** Client app of the session active in the native pool, null when shared or none. */
+    /** Whether the requested editor must not learn; kept for restoration with [requestedPkgName]. */
+    private var requestedPrivateMode = false
+
+    /**
+     * Session active in the native pool, or null when the native sessions were
+     * dropped. A null [ActiveSession.target] is the shared session.
+     */
     @Volatile
-    private var activePkgName: String? = null
+    private var activeSession: ActiveSession? = null
 
     /** ASCII mode to put back when the forced one is released. */
     private var asciiBeforeForce: Boolean? = null
-
-    private var privateMode = false
-
-    private var sessionsDropped = false
 
     /** `app_options` of the deployed `default` config, loaded on first use. */
     private var appOptions: Map<String, Map<String, Boolean>>? = null
@@ -115,7 +117,16 @@ class Rime :
         block()
     }
 
-    override suspend fun isEmpty(): Boolean = withRimeContext {
+    /**
+     * Runs [block] on the rime thread with an active session, recreating the
+     * requested one if a maintenance round dropped it. Returns [default] when
+     * activation fails.
+     */
+    private suspend inline fun <T> withInputSession(default: T, crossinline block: suspend () -> T): T = withRimeContext {
+        if (ensureInputSession()) block() else default
+    }
+
+    override suspend fun isEmpty(): Boolean = withInputSession(true) {
         getCurrentRimeSchema() == ".default" // 無方案
     }
 
@@ -138,13 +149,13 @@ class Rime :
             }
         }
         registerRimeMessageHandler(deployHandler)
-        var restarted = false
+        var engineRunning = false
         try {
             withRimeContext {
                 exitRime()
-                startRime(true)
                 onSessionsDropped()
-                restarted = true
+                startRime(true)
+                engineRunning = true
             }
             val success =
                 withContext(Dispatchers.IO) {
@@ -154,15 +165,15 @@ class Rime :
                 }
             check(success) { "Rime deploy failed" }
         } finally {
-            if (restarted) withRimeContext { restoreRequestedSession() }
+            if (engineRunning) withRimeContext { restoreRequestedSession() }
             unregisterRimeMessageHandler(deployHandler)
         }
     }
 
     override suspend fun updateConfig() = withRimeContext {
         exitRime()
-        startRime(false)
         onSessionsDropped()
+        startRime(false)
         restoreRequestedSession()
     }
 
@@ -182,14 +193,14 @@ class Rime :
             }
         }
         registerRimeMessageHandler(syncHandler)
-        var dropped = false
         val syncOk =
             try {
                 val started =
                     withRimeContext {
-                        syncRimeUserData().also {
+                        try {
+                            syncRimeUserData()
+                        } finally {
                             onSessionsDropped()
-                            dropped = true
                         }
                     }
                 started && withContext(Dispatchers.IO) {
@@ -199,7 +210,7 @@ class Rime :
                 }
             } finally {
                 unregisterRimeMessageHandler(syncHandler)
-                if (dropped) withRimeContext { restoreRequestedSession() }
+                withRimeContext { restoreRequestedSession() }
             }
         // Mirror the local user data dir back to the external tree, so the
         // userdb dumps written by the maintenance above are pushed out.
@@ -210,7 +221,7 @@ class Rime :
         value: Int,
         modifiers: UInt,
         isVirtual: Boolean,
-    ): Boolean = withRimeContext {
+    ): Boolean = withInputSession(false) {
         processKeyInner(value, modifiers.toInt(), isVirtual)
     }
 
@@ -218,13 +229,12 @@ class Rime :
         value: KeyValue,
         modifiers: KeyModifiers,
         isVirtual: Boolean,
-    ): Boolean = withRimeContext {
+    ): Boolean = withInputSession(false) {
         processKeyInner(value.value, modifiers.toInt(), isVirtual)
     }
 
-    override suspend fun simulateKeySequence(sequence: String): Boolean = withRimeContext {
+    override suspend fun simulateKeySequence(sequence: String): Boolean = withInputSession(false) {
         Timber.d("simulateKeySequence: $sequence")
-        ensureInputSession()
         if (simulateRimeKeySequence(sequence)) {
             val commit = getRimeCommit()
             val input = getRimeRawInput()
@@ -240,83 +250,90 @@ class Rime :
         }.also { Timber.d("simulateKeySequence ${if (it) "success" else "failed"}") }
     }
 
-    override suspend fun selectCandidate(idx: Int, global: Boolean): Boolean = withRimeContext {
-        ensureInputSession()
+    override suspend fun selectCandidate(idx: Int, global: Boolean): Boolean = withInputSession(false) {
         selectRimeCandidate(idx, global).also { emitResponse() }
     }
 
-    override suspend fun deleteCandidate(idx: Int, global: Boolean): Boolean = withRimeContext {
-        ensureInputSession()
+    override suspend fun deleteCandidate(idx: Int, global: Boolean): Boolean = withInputSession(false) {
         deleteRimeCandidate(idx, global).also { emitResponse() }
     }
 
-    override suspend fun changeCandidatePage(backward: Boolean): Boolean = withRimeContext {
+    override suspend fun changeCandidatePage(backward: Boolean): Boolean = withInputSession(false) {
         changeRimeCandidatePage(backward).also { emitResponse() }
     }
 
-    override suspend fun moveCursorPos(position: Int) = withRimeContext {
+    override suspend fun moveCursorPos(position: Int) = withInputSession(Unit) {
         setRimeCaretPos(position)
         emitResponse()
     }
 
-    override suspend fun availableSchemata(): Array<SchemaItem> = withRimeContext { getAvailableRimeSchemaList() }
+    override suspend fun availableSchemata(): Array<SchemaItem> = withInputSession(emptyArray()) {
+        getAvailableRimeSchemaList()
+    }
 
-    override suspend fun enabledSchemata(): Array<SchemaItem> = withRimeContext { getSelectedRimeSchemaList() }
+    override suspend fun enabledSchemata(): Array<SchemaItem> = withInputSession(emptyArray()) {
+        getSelectedRimeSchemaList()
+    }
 
-    override suspend fun setEnabledSchemata(schemaIds: Array<String>) = withRimeContext { selectRimeSchemas(schemaIds) }
+    override suspend fun setEnabledSchemata(schemaIds: Array<String>) = withInputSession(false) {
+        selectRimeSchemas(schemaIds)
+    }
 
-    override suspend fun selectedSchemata(): Array<SchemaItem> = withRimeContext { getRimeSchemaList() }
+    override suspend fun selectedSchemata(): Array<SchemaItem> = withInputSession(emptyArray()) {
+        getRimeSchemaList()
+    }
 
-    override suspend fun selectedSchemaId(): String = withRimeContext { getCurrentRimeSchema() }
+    override suspend fun selectedSchemaId(): String = withInputSession("") {
+        getCurrentRimeSchema()
+    }
 
-    override suspend fun selectSchema(schemaId: String) = withRimeContext { selectRimeSchema(schemaId) }
+    override suspend fun selectSchema(schemaId: String) = withInputSession(false) {
+        selectRimeSchema(schemaId)
+    }
 
-    override suspend fun currentSchema(): RimeSchema = withRimeContext {
+    override suspend fun currentSchema(): RimeSchema = withInputSession(RimeSchema(".default")) {
         RimeSchema(getCurrentRimeSchema())
     }
 
-    override suspend fun commitComposition(): Boolean = withRimeContext {
-        ensureInputSession()
+    override suspend fun commitComposition(): Boolean = withInputSession(false) {
         commitRimeComposition().also { if (it) emitResponse() }
     }
 
-    override suspend fun clearComposition() = withRimeContext {
+    override suspend fun clearComposition() = withInputSession(Unit) {
         clearRimeComposition()
         emitResponse()
     }
 
-    override suspend fun getRawInput(): String = withRimeContext {
+    override suspend fun getRawInput(): String = withInputSession("") {
         getRimeRawInput()
     }
 
     override suspend fun setRuntimeOption(
         option: String,
         value: Boolean,
-    ): Unit = withRimeContext {
+    ): Unit = withInputSession(Unit) {
         setRimeOption(option, value)
     }
 
-    override suspend fun getRuntimeOption(option: String): Boolean = withRimeContext {
+    override suspend fun getRuntimeOption(option: String): Boolean = withInputSession(false) {
         getRimeOption(option)
     }
 
-    override suspend fun activateSession(pkgName: String?) = withRimeContext {
-        activateSessionInternal(pkgName)
+    override suspend fun activateSession(pkgName: String?, privateMode: Boolean) {
+        withRimeContext { activateSessionInternal(pkgName, privateMode) }
     }
 
-    override fun isSessionPending(pkgName: String?): Boolean = activePkgName != targetSessionOf(pkgName)
+    override fun isSessionPending(pkgName: String?): Boolean {
+        val active = activeSession
+        return active == null || active.target != targetSessionOf(pkgName)
+    }
 
-    override suspend fun forceAsciiMode() = withRimeContext {
+    override suspend fun forceAsciiMode() = withInputSession(Unit) {
         if (asciiBeforeForce == null) asciiBeforeForce = getRimeOption(ASCII_MODE)
         if (!getRimeOption(ASCII_MODE)) setRimeOption(ASCII_MODE, true)
     }
 
-    override suspend fun restoreAsciiMode(): Boolean = withRimeContext { restoreAsciiModeInternal() }
-
-    override suspend fun setPrivateMode(value: Boolean) = withRimeContext {
-        privateMode = value
-        applyPrivateMode()
-    }
+    override suspend fun restoreAsciiMode(): Boolean = withInputSession(false) { restoreAsciiModeInternal() }
 
     override suspend fun setNullInputType(value: Boolean) = withRimeContext {
         isNullInputType = value
@@ -325,40 +342,44 @@ class Rime :
     override suspend fun getCandidates(
         startIndex: Int,
         limit: Int,
-    ): Array<CandidateProto> = withRimeContext {
+    ): Array<CandidateProto> = withInputSession(emptyArray()) {
         getRimeCandidates(startIndex, limit)
     }
 
-    override suspend fun setCandidatePagingMode(enabled: Boolean) = withRimeContext {
+    override suspend fun setCandidatePagingMode(enabled: Boolean) = withInputSession(Unit) {
         pagingMode = enabled
         emitResponse()
     }
 
     // client app sessions
 
+    private data class ActiveSession(val target: String?)
+
     /** Only per-app mode tells apps apart; otherwise every app shares a session. */
     private fun targetSessionOf(pkgName: String?): String? = if (sharedInputState.isPerApp()) pkgName else null
 
-    private fun activateSessionInternal(pkgName: String?) {
+    private fun activateSessionInternal(pkgName: String?, privateMode: Boolean): Boolean {
         requestedPkgName = pkgName
+        requestedPrivateMode = privateMode
         val target = targetSessionOf(pkgName)
-        // After a drop, GLOBAL mode still looks current (both null) even though
-        // the native session is gone. Recreate it instead of skipping.
-        if (activePkgName == target && !sessionsDropped) return
+        val active = activeSession
+        if (active != null && active.target == target) {
+            applyPrivateMode()
+            return true
+        }
 
         // The mode was forced for an editor of the session being left; undo it
         // there, before that session stops being the active one.
-        if (!sessionsDropped) restoreAsciiModeInternal()
+        restoreAsciiModeInternal()
 
         val label = target ?: "shared state"
         val result = activateRimeSession(target)
         if (result < 0) {
             // The previous session stays active, so the next focus tries again.
             Timber.w("Failed to activate session for $label")
-            return
+            return false
         }
-        sessionsDropped = false
-        activePkgName = target
+        activeSession = ActiveSession(target)
         if (result == SESSION_CREATED && target != null) {
             // A new session starts from what librime restored (user.yaml), so
             // the app's static overrides are all that is left to apply.
@@ -373,6 +394,7 @@ class Rime :
         asciiSwitchTipsJob?.cancel()
         lastAsciiTipsText = asciiTipsText(getRimeStatus())
         emitResponse()
+        return true
     }
 
     /**
@@ -400,24 +422,27 @@ class Rime :
     }
 
     private fun applyPrivateMode() {
-        if (getRimeOption(PRIVATE_MODE) != privateMode) setRimeOption(PRIVATE_MODE, privateMode)
+        if (getRimeOption(PRIVATE_MODE) != requestedPrivateMode) {
+            setRimeOption(PRIVATE_MODE, requestedPrivateMode)
+        }
     }
 
     private fun onSessionsDropped() {
-        activePkgName = null
-        sessionsDropped = true
+        activeSession = null
         // The sessions are gone, so there is nothing left to restore into; the
         // deployed configuration may have changed with them.
         asciiBeforeForce = null
         appOptions = null
     }
 
-    private fun restoreRequestedSession() = activateSessionInternal(requestedPkgName)
+    private fun restoreRequestedSession() {
+        activateSessionInternal(requestedPkgName, requestedPrivateMode)
+    }
 
-    private fun ensureInputSession() {
-        if (!sessionsDropped) return
-        activateSessionInternal(requestedPkgName)
-        if (sessionsDropped) applyPrivateMode()
+    private fun ensureInputSession(): Boolean {
+        val active = activeSession
+        if (active != null && active.target == targetSessionOf(requestedPkgName)) return true
+        return activateSessionInternal(requestedPkgName, requestedPrivateMode)
     }
 
     private fun startRime(fullCheck: Boolean) {
@@ -442,7 +467,6 @@ class Rime :
     }
 
     private fun processKeyInner(value: Int, modifiers: Int, isVirtual: Boolean): Boolean {
-        ensureInputSession()
         lastAsciiTipsText = asciiTipsText(getRimeStatus())
         val handled = processRimeKey(value, modifiers)
         emitResponse()
@@ -624,6 +648,7 @@ class Rime :
 
         private const val ASCII_MODE = "ascii_mode"
 
+        /** Runtime option checked by librime's memory gear to skip learning. */
         private const val PRIVATE_MODE = "private_mode"
 
         private val messageFlow_ =

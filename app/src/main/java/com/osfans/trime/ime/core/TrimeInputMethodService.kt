@@ -228,9 +228,7 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         }
     }
 
-    private fun privateModeOf(info: EditorInfo): Boolean = EditorInputPrivacy.isPrivateInput(
-        info.imeOptions,
-        info.inputType,
+    private fun privateModeOf(info: EditorInfo): Boolean = EditorCapabilities.fromEditorInfo(info).shouldSkipLearning(
         prefs.general.respectPrivateInput.getValue(),
     )
 
@@ -700,8 +698,7 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         val pkgName = resolvePackageName(attribute)
         val privateMode = privateModeOf(attribute)
         postRimeJob {
-            activateSession(pkgName)
-            setPrivateMode(privateMode)
+            activateSession(pkgName, privateMode)
             if (restarting) {
                 // when input restarts in the same editor, clear previous composition
                 clearComposition()
@@ -735,15 +732,15 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         // both cheap and most likely to succeed.
         RimeDaemon.ensureRimeStarted()
         InputFeedbackManager.startInput()
+        val pkgName = resolvePackageName(attribute)
         val privateMode = privateModeOf(attribute)
         postRimeJob {
+            activateSession(pkgName, privateMode)
             updateRimeOption(this)
-            setPrivateMode(privateMode)
         }
         val (useVirtualKeyboard, useCandidatesView) =
             inputDeviceManager.evaluateOnStartInputView(attribute, this)
         if (useVirtualKeyboard) {
-            val pkgName = resolvePackageName(attribute)
             if (rime.run { isSessionPending(pkgName) && isReady }) {
                 // [InputView.startInput] reads the active session (it picks the
                 // keyboard by schema), so it must not run before the switch. The
@@ -753,7 +750,7 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
                 // instead of leaving the window empty.
                 val generation = editorGeneration
                 postRimeJob {
-                    activateSession(pkgName)
+                    activateSession(pkgName, privateMode)
                     withContext(Dispatchers.Main) {
                         if (generation == editorGeneration) startInputView(attribute, restarting)
                     }

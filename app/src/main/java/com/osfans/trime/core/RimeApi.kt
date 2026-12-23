@@ -26,11 +26,13 @@ interface RimeApi {
 
     /**
      * Makes the session of [pkgName] the active one, creating it when
-     * needed; null asks for the session shared by every app. A no-op when that
-     * session is already active. A failure is only logged: the previous session
-     * stays active, so the next focus retries.
+     * needed; null asks for the session shared by every app. [privateMode]
+     * is applied to that session and remembered so it can be restored after
+     * a maintenance round. A no-op when that session and mode are already
+     * applied. A failure is only logged: the previous session stays active,
+     * so the next focus retries.
      */
-    suspend fun activateSession(pkgName: String?)
+    suspend fun activateSession(pkgName: String?, privateMode: Boolean)
 
     /**
      * Whether the session of [pkgName] still has to be activated, so the state
@@ -47,8 +49,6 @@ interface RimeApi {
 
     /** Puts back the mode [forceAsciiMode] replaced; false when nothing was forced. */
     suspend fun restoreAsciiMode(): Boolean
-
-    suspend fun setPrivateMode(value: Boolean)
 
     suspend fun deploy()
 
