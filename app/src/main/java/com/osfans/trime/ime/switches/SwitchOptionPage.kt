@@ -14,6 +14,7 @@ import com.osfans.trime.R
 import com.osfans.trime.core.RimeApi
 import com.osfans.trime.core.RimeConfig
 import com.osfans.trime.core.RimeMessage
+import com.osfans.trime.core.RimeSchema
 import com.osfans.trime.core.SchemaItem
 import com.osfans.trime.daemon.RimeConnection
 import com.osfans.trime.daemon.launchOnReady
@@ -25,10 +26,12 @@ import com.osfans.trime.ime.broadcast.InputBroadcastReceiver
 import com.osfans.trime.ime.core.TrimeInputMethodService
 import com.osfans.trime.ime.dialog.EnabledSchemaPickerDialog
 import com.osfans.trime.ime.page.InputBarSpec
+import com.osfans.trime.ime.page.InputNavigator
 import com.osfans.trime.ime.page.InputPage
 import com.osfans.trime.ime.page.InputRoute
 import com.osfans.trime.ui.main.settings.ThemePickerDialog
 import com.osfans.trime.util.AppUtils
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.kodein.di.DI
 import org.kodein.di.instance
@@ -39,6 +42,7 @@ import splitties.views.dsl.constraintlayout.lParams
 import splitties.views.dsl.core.add
 import splitties.views.dsl.recyclerview.recyclerView
 import splitties.views.recyclerview.gridLayoutManager
+import timber.log.Timber
 
 class SwitchOptionPage(di: DI) :
     InputPage(di),
@@ -46,34 +50,56 @@ class SwitchOptionPage(di: DI) :
     private val service: TrimeInputMethodService by instance()
     private val rime: RimeConnection by instance()
     private val scope: ThemeScope by instance()
+    private val navigator: InputNavigator by instance()
     private val theme: Theme get() = scope.theme
 
     override val route: InputRoute
         get() = InputRoute.Switches
 
-    private val staticEntries by lazy {
-        arrayOf(
-            SwitchOptionEntry.Static(
-                context.getString(R.string.theme),
-                R.drawable.ic_baseline_color_lens_24,
-                SwitchOptionEntry.Static.Type.ThemeList,
-            ),
-            SwitchOptionEntry.Static(
-                context.getString(R.string.schemata),
-                R.drawable.ic_round_view_list_24,
-                SwitchOptionEntry.Static.Type.SchemaList,
-            ),
-            SwitchOptionEntry.Static(
-                context.getString(R.string.update_config),
-                R.drawable.ic_baseline_sync_24,
-                SwitchOptionEntry.Static.Type.UpdateConfig,
-            ),
-            SwitchOptionEntry.Static(
-                context.getString(R.string.virtual_keyboard),
-                R.drawable.ic_baseline_keyboard_24,
-                SwitchOptionEntry.Static.Type.Keyboard,
-            ),
-        )
+    private fun buildStaticEntries(): Array<SwitchOptionEntry.Static> {
+        val floating = service.isFloatingKeyboardActive
+        val collapsed = floating && service.isFloatingKeyboardCollapsed
+        return buildList {
+            add(
+                SwitchOptionEntry.Static(
+                    context.getString(R.string.theme),
+                    R.drawable.ic_sym_palette_24,
+                    SwitchOptionEntry.Static.Type.ThemeList,
+                ),
+            )
+            add(
+                SwitchOptionEntry.Static(
+                    context.getString(R.string.schemata),
+                    R.drawable.ic_sym_view_list_24,
+                    SwitchOptionEntry.Static.Type.SchemaList,
+                ),
+            )
+            add(
+                SwitchOptionEntry.Static(
+                    context.getString(R.string.update_config),
+                    R.drawable.ic_sym_sync_24,
+                    SwitchOptionEntry.Static.Type.UpdateConfig,
+                ),
+            )
+            add(
+                SwitchOptionEntry.Static(
+                    context.getString(R.string.virtual_keyboard),
+                    R.drawable.ic_sym_keyboard_24,
+                    SwitchOptionEntry.Static.Type.Keyboard,
+                ),
+            )
+            if (floating) {
+                add(
+                    SwitchOptionEntry.Static(
+                        context.getString(
+                            if (collapsed) R.string.floating_keyboard_expand else R.string.floating_keyboard_collapse,
+                        ),
+                        if (collapsed) R.drawable.ic_sym_expand_more_24 else R.drawable.ic_sym_expand_less_24,
+                        SwitchOptionEntry.Static.Type.CollapseExpand,
+                    ),
+                )
+            }
+        }.toTypedArray()
     }
 
     var popupMenu: PopupMenu? = null
@@ -137,6 +163,12 @@ class SwitchOptionPage(di: DI) :
                                 r.commitComposition()
                             }
                         }
+
+                        SwitchOptionEntry.Static.Type.CollapseExpand -> {
+                            val collapsed = service.isFloatingKeyboardCollapsed
+                            navigator.resetTo(InputRoute.Keyboard)
+                            service.requestFloatingCollapsed(!collapsed)
+                        }
                     }
 
                     is SwitchOptionEntry.Custom -> {
@@ -178,22 +210,76 @@ class SwitchOptionPage(di: DI) :
         }
     }
 
-    private fun updateSchemaOptionEntries() {
-        val switches = rime.run { schemaCached }.switches
+    private var loadGeneration = 0L
+    private var submittedSwitches: List<RimeSchema.Switch>? = null
+    private var submittedCustomEntries: List<SwitchOptionEntry.Custom> = emptyList()
+    private var submittedFloating: Boolean? = null
+    private var submittedCollapsed: Boolean? = null
+
+    private fun sameCustomEntries(
+        first: List<SwitchOptionEntry.Custom>,
+        second: List<SwitchOptionEntry.Custom>,
+    ): Boolean = first.size == second.size && first.indices.all {
+        first[it].label == second[it].label && first[it].switch == second[it].switch
+    }
+
+    private fun submitLoadedSchemaOptionEntries(
+        generation: Long,
+        switches: List<RimeSchema.Switch>,
+        customEntries: List<SwitchOptionEntry.Custom>,
+    ) {
+        if (generation != loadGeneration) return
+        val floating = service.isFloatingKeyboardActive
+        val collapsed = floating && service.isFloatingKeyboardCollapsed
+        if (switches == submittedSwitches &&
+            sameCustomEntries(customEntries, submittedCustomEntries) &&
+            floating == submittedFloating &&
+            collapsed == submittedCollapsed
+        ) {
+            return
+        }
+        submittedSwitches = switches
+        submittedCustomEntries = customEntries
+        submittedFloating = floating
+        submittedCollapsed = collapsed
         adapter.submitList(
             listOf(
-                *staticEntries,
-                *switches.mapNotNull { SwitchOptionEntry.fromSwitch(rime, it) }.toTypedArray(),
+                *buildStaticEntries(),
+                *customEntries.toTypedArray(),
             ),
         )
     }
 
+    private fun reloadSchemaOptionEntries() {
+        val generation = ++loadGeneration
+        rime.launchOnReady { api ->
+            try {
+                val switches = api.currentSchema().switches
+                val customEntries = switches.mapNotNull { SwitchOptionEntry.fromSwitch(api, it) }
+                service.lifecycleScope.launch {
+                    submitLoadedSchemaOptionEntries(generation, switches, customEntries)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.e(e, "Failed to load switch options")
+            }
+        }
+    }
+
     override fun onRimeSchemaUpdated(schema: SchemaItem) {
-        updateSchemaOptionEntries()
+        reloadSchemaOptionEntries()
     }
 
     override fun onRimeOptionUpdated(value: RimeMessage.OptionMessage.Data) {
-        updateSchemaOptionEntries()
+        reloadSchemaOptionEntries()
+    }
+
+    override fun onFloatingStateChanged(
+        floating: Boolean,
+        collapsed: Boolean,
+    ) {
+        reloadSchemaOptionEntries()
     }
 
     private var viewCreated = false
@@ -210,7 +296,7 @@ class SwitchOptionPage(di: DI) :
     }
 
     private val settingsButton by lazy {
-        ToolButton(context, R.drawable.ic_baseline_settings_24, scope).apply {
+        ToolButton(context, R.drawable.ic_sym_settings_24, scope).apply {
             setOnClickListener { AppUtils.launchMainActivity(context) }
         }
     }
@@ -230,20 +316,11 @@ class SwitchOptionPage(di: DI) :
     override fun barSpec(): InputBarSpec = InputBarSpec(external = barExternalView)
 
     override fun onShown() {
-        rime.launchOnReady { api ->
-            val data = api.currentSchema().switches
-            service.lifecycleScope.launch {
-                adapter.submitList(
-                    listOf(
-                        *staticEntries,
-                        *data.mapNotNull { SwitchOptionEntry.fromSwitch(rime, it) }.toTypedArray(),
-                    ),
-                )
-            }
-        }
+        reloadSchemaOptionEntries()
     }
 
     override fun onHidden() {
+        ++loadGeneration
         popupMenu?.dismiss()
         popupMenu = null
     }
