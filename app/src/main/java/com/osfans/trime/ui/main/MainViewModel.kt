@@ -1,67 +1,63 @@
-// SPDX-FileCopyrightText: 2015 - 2024 Rime community
+// SPDX-FileCopyrightText: 2015 - 2026 Rime community
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package com.osfans.trime.ui.main
 
-import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.osfans.trime.core.data.UserDataManager
 import com.osfans.trime.daemon.RimeDaemon
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 class MainViewModel : ViewModel() {
-    val toolbarTitle = MutableLiveData<String>()
-
-    val topOptionsMenu = MutableLiveData<Boolean>()
-
     val rime = RimeDaemon.connect(javaClass.name)
 
-    val restartBackgroundSyncWork = MutableLiveData(false)
+    val restartBackgroundSyncWork = MutableStateFlow(false)
 
-    val toolbarEditButtonVisible = MutableLiveData(false)
+    private val _toolbarEditButtonVisible = MutableStateFlow(false)
+    val toolbarEditButtonVisible: StateFlow<Boolean> = _toolbarEditButtonVisible.asStateFlow()
 
-    val toolbarEditButtonOnClickListener = MutableLiveData<(() -> Unit)?>()
+    private val _toolbarEditButtonOnClickListener = MutableStateFlow<(() -> Unit)?>(null)
+    val toolbarEditButtonOnClickListener: StateFlow<(() -> Unit)?> =
+        _toolbarEditButtonOnClickListener.asStateFlow()
 
-    val toolbarDeleteButtonOnClickListener = MutableLiveData<(() -> Unit)?>()
-
-    fun setToolbarTitle(title: String) {
-        toolbarTitle.value = title
-    }
-
-    fun enableTopOptionsMenu() {
-        topOptionsMenu.value = true
-    }
-
-    fun disableTopOptionsMenu() {
-        topOptionsMenu.value = false
-    }
+    private val _toolbarDeleteButtonOnClickListener = MutableStateFlow<(() -> Unit)?>(null)
+    val toolbarDeleteButtonOnClickListener: StateFlow<(() -> Unit)?> =
+        _toolbarDeleteButtonOnClickListener.asStateFlow()
 
     fun enableToolbarEditButton(
         visible: Boolean = true,
         onClick: () -> Unit,
     ) {
-        toolbarEditButtonOnClickListener.value = onClick
-        toolbarEditButtonVisible.value = visible
+        _toolbarEditButtonOnClickListener.value = onClick
+        _toolbarEditButtonVisible.value = visible
     }
 
     fun disableToolbarEditButton() {
-        toolbarEditButtonOnClickListener.value = null
-        hideToolbarEditButton()
-    }
-
-    fun hideToolbarEditButton() {
-        toolbarEditButtonVisible.value = false
-    }
-
-    fun showToolbarEditButton() {
-        toolbarEditButtonVisible.value = true
+        _toolbarEditButtonOnClickListener.value = null
+        _toolbarEditButtonVisible.value = false
     }
 
     fun enableToolbarDeleteButton(onClick: () -> Unit) {
-        toolbarDeleteButtonOnClickListener.value = onClick
+        _toolbarDeleteButtonOnClickListener.value = onClick
     }
 
     fun disableToolbarDeleteButton() {
-        toolbarDeleteButtonOnClickListener.value = null
+        _toolbarDeleteButtonOnClickListener.value = null
+    }
+
+    fun persistSchemaList(schemaIds: Array<String>) {
+        viewModelScope.launch {
+            rime.runOnReady {
+                setEnabledSchemata(schemaIds)
+                deploy()
+                UserDataManager.sync()
+            }
+        }
     }
 
     override fun onCleared() {

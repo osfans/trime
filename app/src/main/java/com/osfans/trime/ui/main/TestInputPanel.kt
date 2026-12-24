@@ -5,334 +5,217 @@
 
 package com.osfans.trime.ui.main
 
-import android.animation.Animator
-import android.animation.AnimatorListenerAdapter
-import android.content.Context
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.StateListDrawable
-import android.text.InputType
-import android.util.AttributeSet
-import android.view.Window
-import android.widget.EditText
-import android.widget.ImageButton
-import android.widget.LinearLayout
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.isVisible
-import androidx.core.view.setPadding
-import androidx.core.widget.TextViewCompat
-import androidx.core.widget.doAfterTextChanged
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedSecureTextField
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import com.osfans.trime.R
-import splitties.dimensions.dp
-import splitties.resources.drawable
-import splitties.resources.styledColor
-import splitties.resources.styledDrawable
-import splitties.systemservices.inputMethodManager
-import splitties.views.dsl.constraintlayout.after
-import splitties.views.dsl.constraintlayout.before
-import splitties.views.dsl.constraintlayout.centerVertically
-import splitties.views.dsl.constraintlayout.constraintLayout
-import splitties.views.dsl.constraintlayout.endOfParent
-import splitties.views.dsl.constraintlayout.lParams
-import splitties.views.dsl.constraintlayout.matchConstraints
-import splitties.views.dsl.constraintlayout.startOfParent
-import splitties.views.dsl.core.Ui
-import splitties.views.dsl.core.add
-import splitties.views.dsl.core.editText
-import splitties.views.dsl.core.endMargin
-import splitties.views.dsl.core.frameLayout
-import splitties.views.dsl.core.horizontalLayout
-import splitties.views.dsl.core.imageButton
-import splitties.views.dsl.core.imageView
-import splitties.views.dsl.core.lParams
-import splitties.views.dsl.core.matchParent
-import splitties.views.dsl.core.textView
-import splitties.views.dsl.core.verticalLayout
-import splitties.views.dsl.core.wrapContent
-import splitties.views.gravityCenter
-import splitties.views.gravityEndCenter
-import splitties.views.gravityVerticalCenter
-import splitties.views.imageDrawable
-import splitties.views.setPaddingDp
 
-class TestInputPanel
-@JvmOverloads
-constructor(
-    context: Context,
-    attrs: AttributeSet? = null,
-    defStyleAttr: Int = 0,
-) : LinearLayout(context, attrs, defStyleAttr) {
+data class TestInputOption(
+    @StringRes val label: Int,
+    @StringRes val hint: Int,
+    @DrawableRes val icon: Int,
+    val keyboardType: KeyboardType,
+    val isPassword: Boolean = false,
+)
 
-    data class InputTypeOption(
-        @StringRes val label: Int,
-        @StringRes val hint: Int,
-        @DrawableRes val icon: Int,
-        val inputType: Int,
-    )
+val TestInputOptions = listOf(
+    TestInputOption(
+        label = R.string.text,
+        hint = R.string.type_text,
+        icon = R.drawable.ic_sym_text_fields_24,
+        keyboardType = KeyboardType.Text,
+    ),
+    TestInputOption(
+        label = R.string.number,
+        hint = R.string.type_number,
+        icon = R.drawable.ic_sym_numbers_24,
+        keyboardType = KeyboardType.Number,
+    ),
+    TestInputOption(
+        label = R.string.password,
+        hint = R.string.type_password,
+        icon = R.drawable.ic_sym_lock_24,
+        keyboardType = KeyboardType.Password,
+        isPassword = true,
+    ),
+)
 
-    inner class PillUi(val index: Int) : Ui {
-        override val ctx: Context = this@TestInputPanel.context
+@Composable
+fun TestInputPanel(
+    selectedOption: Int,
+    onSelectOption: (Int) -> Unit,
+    onDismiss: () -> Unit,
+    sheetSettled: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val option = TestInputOptions[selectedOption.coerceIn(TestInputOptions.indices)]
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusRequester = remember { FocusRequester() }
+    // Keep one TextFieldState across the plain and secure fields so switching
+    // input options preserves the typed text without deprecated transformations.
+    val textFieldState = rememberSaveable(stateSaver = TextFieldState.Saver) {
+        mutableStateOf(TextFieldState())
+    }.value
 
-        val option: InputTypeOption
-            get() = inputTypeOptions[index]
+    fun dismiss() {
+        keyboardController?.hide()
+        onDismiss()
+    }
 
-        override val root = textView {
-            background = StateListDrawable().apply {
-                addState(
-                    intArrayOf(android.R.attr.state_selected),
-                    GradientDrawable().apply {
-                        setColor(styledColor(android.R.attr.colorControlHighlight))
-                        cornerRadius = dp(6f)
-                    },
+    // Wait for the modal sheet's show animation to settle before focusing and
+    // opening the IME, otherwise the IME-driven anchor updates race with the
+    // sheet animation and leave the panel offset behind the keyboard.
+    // Switching between the plain and secure fields recreates the focus target,
+    // so restore focus and keep the IME visible on mode changes.
+    LaunchedEffect(option.isPassword, sheetSettled) {
+        if (!sheetSettled) return@LaunchedEffect
+        focusRequester.requestFocus()
+        withFrameNanos { }
+        keyboardController?.show()
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { keyboardController?.hide() }
+    }
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_sym_input_24),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
                 )
-                addState(
-                    intArrayOf(),
-                    GradientDrawable().apply {
-                        setStroke(dp(1), styledColor(android.R.attr.colorControlNormal))
-                        cornerRadius = dp(6f)
-                    },
+                Text(
+                    text = stringResource(R.string.test_input),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 8.dp),
                 )
-            }
-            compoundDrawablePadding = dp(6)
-            gravity = gravityCenter
-            isClickable = true
-            isFocusable = true
-            textSize = 13f
-            setPaddingDp(8, 4, 8, 4)
-            setText(option.label)
-            val imageDrawable = ctx.drawable(option.icon)!!.apply {
-                setTintList(textColors)
-            }
-            setCompoundDrawablesRelativeWithIntrinsicBounds(imageDrawable, null, null, null)
-
-            setOnClickListener {
-                selectInputType(this@PillUi)
-            }
-        }
-
-        fun setActive(active: Boolean) {
-            root.isSelected = active
-            TextViewCompat.setCompoundDrawableTintList(root, root.textColors)
-        }
-    }
-
-    private var selected = -1
-
-    private val inputTypeOptions = listOf(
-        InputTypeOption(
-            R.string.text,
-            R.string.type_text,
-            R.drawable.ic_baseline_text_fields_24,
-            InputType.TYPE_CLASS_TEXT,
-        ),
-        InputTypeOption(
-            R.string.number,
-            R.string.type_number,
-            R.drawable.ic_baseline_numbers_24,
-            InputType.TYPE_CLASS_NUMBER,
-        ),
-        InputTypeOption(
-            R.string.password,
-            R.string.type_password,
-            R.drawable.ic_baseline_lock_24,
-            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
-        ),
-    )
-
-    private val pills = Array(inputTypeOptions.size) {
-        PillUi(it).apply {
-            setActive(false)
-        }
-    }
-
-    private val header = horizontalLayout {
-        add(
-            imageView {
-                imageDrawable = drawable(R.drawable.ic_input_box)!!.apply {
-                    setTint(styledColor(android.R.attr.colorControlNormal))
+                IconButton(onClick = ::dismiss) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_sym_close_24),
+                        contentDescription = stringResource(R.string.cancel),
+                    )
                 }
-            },
-            lParams(dp(20), dp(20)) {
-                gravity = gravityVerticalCenter
-            },
-        )
-        add(
-            textView {
-                gravity = gravityVerticalCenter
-                textSize = 18f
-                typeface = Typeface.DEFAULT_BOLD
-                setText(R.string.test_input)
-                setTextColor(styledColor(android.R.attr.textColorPrimary))
-            },
-            lParams(0, wrapContent, weight = 1f) {
-                gravity = gravityVerticalCenter
-                marginStart = dp(8)
-            },
-        )
-        add(
-            imageButton {
-                background = styledDrawable(android.R.attr.selectableItemBackgroundBorderless)
-                imageDrawable = drawable(R.drawable.ic_outline_cancel_24)!!.apply {
-                    setTint(styledColor(android.R.attr.colorControlNormal))
-                }
-                setPaddingDp(6)
-                setOnClickListener { dismiss() }
-            },
-            lParams(dp(36), dp(36)) {
-                gravity = gravityVerticalCenter
-            },
-        )
-    }
+            }
 
-    private val input: EditText = editText {
-        background = StateListDrawable().apply {
-            addState(
-                intArrayOf(android.R.attr.state_focused),
-                GradientDrawable().apply {
-                    setStroke(dp(2), styledColor(android.R.attr.colorAccent))
-                    cornerRadius = dp(6f)
-                },
-            )
-            addState(
-                intArrayOf(),
-                GradientDrawable().apply {
-                    setStroke(dp(1), styledColor(android.R.attr.colorControlNormal))
-                    cornerRadius = dp(6f)
-                },
-            )
-        }
-        isCursorVisible = true
-        isFocusable = true
-        isFocusableInTouchMode = true
-        inputType = InputType.TYPE_CLASS_TEXT
-        minimumHeight = dp(48)
-        textSize = 16f
-        setPadding(dp(14))
-        importantForAutofill = IMPORTANT_FOR_AUTOFILL_NO
-    }.apply {
-        doAfterTextChanged {
-            clearButton.isVisible = !text.isNullOrEmpty()
-        }
-    }
-
-    private val clearButton: ImageButton = imageButton {
-        background = styledDrawable(android.R.attr.selectableItemBackgroundBorderless)
-        imageDrawable = drawable(R.drawable.ic_outline_cancel_24)!!.apply {
-            setTint(styledColor(android.R.attr.colorControlNormal))
-        }
-        setPadding(dp(8))
-        isVisible = false
-    }.apply {
-        setOnClickListener {
-            input.text.clear()
-        }
-    }
-
-    private val content = verticalLayout {
-        add(
-            constraintLayout {
-                pills.forEachIndexed { i, pillUi ->
-                    add(
-                        pillUi.root,
-                        lParams(matchConstraints, wrapContent) {
-                            centerVertically()
-                            if (i == 0) startOfParent() else after(pills[i - 1].root, dp(8))
-                            if (i == pills.size - 1) endOfParent() else before(pills[i + 1].root)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                TestInputOptions.forEachIndexed { index, item ->
+                    FilterChip(
+                        selected = index == selectedOption,
+                        onClick = { onSelectOption(index) },
+                        label = { Text(stringResource(item.label)) },
+                        leadingIcon = {
+                            Icon(
+                                painter = painterResource(item.icon),
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
                         },
                     )
                 }
-            },
-            lParams(matchParent, wrapContent),
-        )
-        add(
-            frameLayout {
-                add(input, lParams(matchParent, wrapContent))
-                add(
-                    clearButton,
-                    lParams(dp(40), dp(40)) {
-                        gravity = gravityEndCenter
-                        endMargin = dp(4)
-                    },
-                )
-            },
-            lParams(matchParent, wrapContent) {
-                topMargin = dp(10)
-            },
-        )
-    }
+            }
 
-    init {
-        elevation = dp(4f)
-        orientation = VERTICAL
-        setPadding(dp(12))
-        background = GradientDrawable().apply {
-            val r = dp(8f)
-            cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
-            setColor(styledColor(android.R.attr.colorBackground))
-        }
-        add(
-            header,
-            lParams(matchParent, wrapContent) {
-                gravity = gravityCenter
-            },
-        )
-        add(
-            content,
-            lParams(matchParent, wrapContent) {
-                topMargin = dp(8)
-            },
-        )
-        selectInputType(pills[0])
-    }
-
-    fun show(window: Window) {
-        if (isVisible) return
-        alpha = 1f
-        isVisible = true
-        input.text.clear()
-        input.requestFocus()
-        // `inputMethodManager.showSoftInput` doesn't take effect on Android 11 or above
-        WindowCompat.getInsetsController(window, input).show(WindowInsetsCompat.Type.ime())
-    }
-
-    fun dismiss() {
-        if (!isVisible) return
-        input.clearFocus()
-        animate().alpha(0f)
-            .setDuration(200L)
-            .setListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    isVisible = false
+            val fieldModifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 10.dp)
+                    .focusRequester(focusRequester)
+            val trailingIcon: (@Composable () -> Unit)? =
+                if (textFieldState.text.isNotEmpty()) {
+                    {
+                        IconButton(onClick = { textFieldState.clearText() }) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_sym_close_24),
+                                contentDescription = stringResource(R.string.clear),
+                            )
+                        }
+                    }
+                } else {
+                    null
                 }
-            })
-        inputMethodManager.hideSoftInputFromWindow(windowToken, 0)
-    }
+            val placeholder: @Composable () -> Unit = { Text(stringResource(option.hint)) }
+            val leadingIcon: @Composable () -> Unit = {
+                Icon(
+                    painter = painterResource(option.icon),
+                    contentDescription = null,
+                )
+            }
 
-    private fun selectInputType(pillUi: PillUi) {
-        val index = pillUi.index
-        if (index == selected) return
-        if (selected >= 0) {
-            pills[selected].setActive(false)
+            if (option.isPassword) {
+                OutlinedSecureTextField(
+                    state = textFieldState,
+                    modifier = fieldModifier,
+                    placeholder = placeholder,
+                    leadingIcon = leadingIcon,
+                    trailingIcon = trailingIcon,
+                )
+            } else {
+                OutlinedTextField(
+                    state = textFieldState,
+                    modifier = fieldModifier,
+                    placeholder = placeholder,
+                    leadingIcon = leadingIcon,
+                    trailingIcon = trailingIcon,
+                    keyboardOptions = KeyboardOptions(keyboardType = option.keyboardType),
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                )
+            }
         }
-        pillUi.setActive(true)
-        selected = index
-
-        val option = pillUi.option
-        input.inputType = option.inputType
-        input.setHint(option.hint)
-        updateFieldIcon(option.icon)
-    }
-
-    private fun updateFieldIcon(
-        @DrawableRes iconRes: Int,
-    ) {
-        val icon = drawable(iconRes)!!.apply {
-            setTint(styledColor(android.R.attr.textColorSecondary))
-        }
-        input.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, null, null, null)
-        input.compoundDrawablePadding = dp(8)
     }
 }
