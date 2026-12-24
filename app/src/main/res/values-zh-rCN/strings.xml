@@ -164,7 +164,6 @@
     <string name="custom_sound_effect_enabled">使用自定义按键音效</string>
     <string name="enable_landscape_mode">启用横屏模式</string>
     <string name="split_space_percent">自动分体键盘间距比例</string>
-    <string name="floating_keyboard_drag_handle">拖动键盘</string>
     <string name="floating_keyboard_collapse">收起键盘</string>
     <string name="floating_keyboard_expand">展开键盘</string>
     <string name="floating_keyboard_float">以悬浮卡片显示键盘</string>

@@ -1035,12 +1035,6 @@ tool_bar:
     action: menu_keyboard
     long_press_action: Settings
 
-  hide_button: &hide_button
-    foreground:
-      style: "ic@keyboard_close"
-      normal: candidate_text_color
-    action: Hide
-
   emoji_button: &emoji_button
     foreground:
       style: "ic@emoticon"
@@ -1070,7 +1064,7 @@ tool_bar:
     action: Zenkaku_Hankaku
 
   # 右侧按钮列表（从右向左排列）
-  buttons: [ *hide_button, *emoji_button, *clipboard_button, *edit_button, *ascii_mode_button, *full_shape_button ]
+  buttons: [ *emoji_button, *clipboard_button, *edit_button, *ascii_mode_button, *full_shape_button ]
 
 #键盘布局
 preset_keyboards:

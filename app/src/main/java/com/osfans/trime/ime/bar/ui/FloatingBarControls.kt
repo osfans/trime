@@ -79,14 +79,11 @@ class FloatingBarControls(
     ) {
         this.collapsed = collapsed
         scaleButton.isVisible = floating && !collapsed
-        collapseExpandButton.isVisible = floating
-        collapseExpandButton.setIcon(
-            if (collapsed) R.drawable.ic_sym_expand_more_24 else R.drawable.ic_sym_expand_less_24,
-        )
-        collapseExpandButton.contentDescription =
-            ctx.getString(
-                if (collapsed) R.string.floating_keyboard_expand else R.string.floating_keyboard_collapse,
-            )
+        // Collapsing is available from the switch menu. Only keep the control
+        // while collapsed, where it is needed to bring the keys back.
+        collapseExpandButton.isVisible = floating && collapsed
+        collapseExpandButton.setIcon(R.drawable.ic_sym_expand_more_24)
+        collapseExpandButton.contentDescription = ctx.getString(R.string.floating_keyboard_expand)
         dockButton.setIcon(
             if (floating) R.drawable.ic_sym_dock_to_bottom_24 else R.drawable.ic_sym_picture_in_picture_alt_24,
         )

@@ -164,7 +164,6 @@
     <string name="custom_sound_effect_enabled">Use custom key sound</string>
     <string name="enable_landscape_mode">Enable landscape mode</string>
     <string name="split_space_percent">Auto-split keyboard gap ratio</string>
-    <string name="floating_keyboard_drag_handle">Drag keyboard</string>
     <string name="floating_keyboard_collapse">Collapse keyboard</string>
     <string name="floating_keyboard_expand">Expand keyboard</string>
     <string name="floating_keyboard_float">Show keyboard as a floating card</string>
