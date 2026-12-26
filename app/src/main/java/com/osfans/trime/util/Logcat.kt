@@ -38,7 +38,7 @@ class Logcat(
      */
     fun getLogAsync(): Deferred<Result<List<String>>> = async {
         runCatching {
-            subprocess(*logcatCommand("-d")).readLines()
+            subprocess(*buildLogcatCommand(pid, "-d")).readLines()
         }
     }
 
@@ -57,17 +57,12 @@ class Logcat(
     } else {
         launch {
             runCatching {
-                subprocess(*logcatCommand("-v", "time"))
+                subprocess(*buildLogcatCommand(pid, "-v", "time"))
                     .also { process = it }
                     .asFlow()
                     .collect { flow.emit(it) }
             }.let { }
         }.also { emittingJob = it }
-    }
-
-    private fun logcatCommand(vararg args: String): Array<String> {
-        val pidArg = pid?.let { arrayOf("--pid=$it") } ?: emptyArray()
-        return arrayOf("logcat", *pidArg, *args)
     }
 
     /**

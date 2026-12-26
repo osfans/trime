@@ -70,8 +70,6 @@ class TrimeApplication :
             if (intent.action != Intent.ACTION_USER_UNLOCKED) return
             if (!isDirectBootMode) return
             Timber.d("Device unlocked, app will exit now and restart to normal mode")
-            // The crash report activity is running in this process and will be killed
-            // below. Re-post the pending report notification so it survives the restart.
             CrashReport.loadPending(this@TrimeApplication)?.let { pending ->
                 CrashNotification.show(this@TrimeApplication, pending.stackTrace, pending.pid)
             }
@@ -102,7 +100,7 @@ class TrimeApplication :
     var isDirectBootMode = false
         private set
 
-    private var acraInitialized = false
+    private var acraReady = false
 
     val directBootAwareContext: Context
         get() = if (isDirectBootMode) {
@@ -121,48 +119,32 @@ class TrimeApplication :
         initACRA()
     }
 
-    @SuppressLint("LogNotTimber") // Timber is not planted yet in attachBaseContext
+    @SuppressLint("LogNotTimber") // Timber is not planted yet in attachBaseContext.
     private fun initACRA() {
-        // Debug builds keep Android's default uncaught exception handler.
         if (BuildConfig.DEBUG) return
-        if (ACRA.isACRASenderServiceProcess()) return
-        // ACRA's preferences and report files live in credential-encrypted storage.
+        // ACRA needs credential-encrypted storage.
         if (!UserManagerCompat.isUserUnlocked(this)) return
         try {
             val config =
                 CoreConfigurationBuilder()
                     .withBuildConfigClass(BuildConfig::class.java)
                     .withReportFormat(StringFormat.JSON)
-                    // Only the stack trace is used; avoid collecting/persisting logcat and
-                    // other system data the user never shares.
                     .withReportContent(ReportField.STACK_TRACE)
                     .withAlsoReportToAndroidFramework(false)
                     .withSharedPreferencesName(ACRA_PREFS_NAME)
                     .build()
-            // No deferred delivery is needed: the sender is fully local.
             ACRA.init(this, config, false)
-            acraInitialized = ACRA.isInitialised && isAcraEnabledByPrefs()
+            acraReady = ACRA.isInitialised
         } catch (e: Exception) {
-            acraInitialized = false
-            // Timber is not planted yet at this point.
+            acraReady = false
             Log.w("TrimeApplication", "failed to initialize ACRA", e)
         }
-    }
-
-    private fun isAcraEnabledByPrefs(): Boolean = try {
-        val prefs = getSharedPreferences(ACRA_PREFS_NAME, Context.MODE_PRIVATE)
-        val disabled = prefs.getBoolean("acra.disable", false)
-        prefs.getBoolean("acra.enable", !disabled)
-    } catch (_: Exception) {
-        false
     }
 
     override fun onCreate() {
         super.onCreate()
         if (ACRA.isACRASenderServiceProcess()) {
-            // ACRA declares AcraContentProvider in a separate ':acra' process, which
-            // creates a second Application instance. Skip app initialization there.
-            // Reports are delivered by the foreground sender in the crashing process.
+            // ACRA starts a second Application in its ':acra' process.
             return
         }
         if (!userManager.isUserUnlocked) {
@@ -171,34 +153,25 @@ class TrimeApplication :
         }
         val ctx = directBootAwareContext
 
-        if (!BuildConfig.DEBUG) {
-            // ACRA installs its own uncaught exception handler in attachBaseContext.
-            // Wrap it with the crash-loop guard instead of replacing it, so reports
-            // are still collected while runaway restart loops are stopped.
-            val acraHandler = Thread.getDefaultUncaughtExceptionHandler()
-            Thread.setDefaultUncaughtExceptionHandler { thread, e ->
-                val crashTime = System.currentTimeMillis()
-                val sharedPrefs = PreferenceManager.getDefaultSharedPreferences(ctx)
-                val lastCrashTimePrefKey = "last_crash_time"
-                val lastCrashTime = sharedPrefs.getLong(lastCrashTimePrefKey, -1L)
-                sharedPrefs.edit(commit = true) {
-                    putLong(lastCrashTimePrefKey, crashTime)
-                }
-                if (crashTime - lastCrashTime <= 10_000L) {
-                    // continuous crashes within 10 seconds, maybe in a crash loop. just bail
-                    exitProcess(10)
-                }
-                if (isDirectBootMode || !acraInitialized || acraHandler == null) {
-                    // Show the report directly when ACRA is unavailable (direct boot,
-                    // initialization failure, or disabled through preferences).
-                    showLocalCrashReport(ctx, e)
-                } else {
-                    acraHandler.uncaughtException(thread, e)
-                    // ACRA's ProcessFinisher normally terminates the process. Keep the
-                    // exit below as a fallback if the handler ever returns.
-                }
+        val acraHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, e ->
+            val crashTime = System.currentTimeMillis()
+            val sharedPrefs = PreferenceManager.getDefaultSharedPreferences(ctx)
+            val lastCrashTimePrefKey = "last_crash_time"
+            val lastCrashTime = sharedPrefs.getLong(lastCrashTimePrefKey, -1L)
+            sharedPrefs.edit(commit = true) {
+                putLong(lastCrashTimePrefKey, crashTime)
+            }
+            if (crashTime - lastCrashTime <= 10_000L) {
+                // continuous crashes within 10 seconds, maybe in a crash loop. just bail
                 exitProcess(10)
             }
+            if (isDirectBootMode || !acraReady || acraHandler == null) {
+                showLocalCrashReport(ctx, e)
+            } else {
+                acraHandler.uncaughtException(thread, e)
+            }
+            exitProcess(10)
         }
         instance = this
         try {
@@ -272,10 +245,12 @@ class TrimeApplication :
         }
     }
 
+    @SuppressLint("LogNotTimber")
     private fun showLocalCrashReport(
         context: Context,
         e: Throwable,
     ) {
+        Log.e("TrimeApplication", "Uncaught exception", e)
         CrashReport.deliver(context, e.stackTraceToString(), Process.myPid())
     }
 

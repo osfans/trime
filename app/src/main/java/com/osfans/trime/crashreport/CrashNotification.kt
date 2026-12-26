@@ -11,15 +11,13 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.osfans.trime.R
-import timber.log.Timber
 
-/**
- * Fallback for the case where Android blocks a background activity start when the app is not
- * in the foreground. The notification is cancelled as soon as [CrashReportActivity] opens.
- */
+@SuppressLint("LogNotTimber")
 object CrashNotification {
     private const val CHANNEL_ID = "trime-crash-report"
 
@@ -56,13 +54,19 @@ object CrashNotification {
                     .Builder(context, CHANNEL_ID)
                     .setSmallIcon(R.drawable.ic_baseline_warning_24)
                     .setContentTitle(context.getString(R.string.crash_report_title))
-                    .setContentText(context.getString(R.string.crash_report_notification))
+                    .setContentText(
+                        context.getString(
+                            R.string.crash_report_notification,
+                            context.getString(R.string.trime_app_name),
+                        ),
+                    )
                     .setContentIntent(pendingIntent)
+                    .setDeleteIntent(dismissIntent(context))
                     .setAutoCancel(true)
                     .build()
             manager.notify(CrashReport.NOTIFICATION_ID, notification)
         } catch (e: Exception) {
-            Timber.w(e, "Failed to post crash report notification")
+            Log.w("CrashNotification", "Failed to post crash report notification", e)
         }
     }
 
@@ -70,7 +74,14 @@ object CrashNotification {
         try {
             NotificationManagerCompat.from(context).cancel(CrashReport.NOTIFICATION_ID)
         } catch (e: Exception) {
-            Timber.w(e, "Failed to cancel crash report notification")
+            Log.w("CrashNotification", "Failed to cancel crash report notification", e)
         }
     }
+
+    private fun dismissIntent(context: Context): PendingIntent = PendingIntent.getBroadcast(
+        context,
+        CrashReport.NOTIFICATION_ID,
+        Intent(context, CrashReportDismissReceiver::class.java),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
 }

@@ -24,7 +24,6 @@ SPDX-License-Identifier: GPL-3.0-or-later
         app:layout_constraintTop_toTopOf="parent" />
 
     <ScrollView
-        android:id="@+id/crashScrollView"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:fillViewport="true"
@@ -46,7 +45,6 @@ SPDX-License-Identifier: GPL-3.0-or-later
             android:paddingBottom="24dp">
 
             <TextView
-                android:id="@+id/crashSorryView"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center"

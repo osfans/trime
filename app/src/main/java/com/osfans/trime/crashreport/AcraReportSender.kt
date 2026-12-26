@@ -14,22 +14,18 @@ import org.acra.ReportField
 import org.acra.data.CrashReportData
 import org.acra.sender.ReportSender
 
-/**
- * A local-only ACRA sender: instead of uploading anything, it hands the report to
- * [CrashReport.deliver] so the user can review it in [CrashReportActivity] and share it manually.
- *
- * UI and report format are adapted from Amaze File Manager's ErrorActivity, which is
- * itself adapted from NewPipe.
- */
 class AcraReportSender : ReportSender {
-    @SuppressLint("LogNotTimber") // Crash reporting may run before Timber is planted
+    @SuppressLint("LogNotTimber")
     override fun send(
         context: Context,
         errorContent: CrashReportData,
     ) {
         try {
-            val stackTrace = CrashReport.truncate(errorContent.getString(ReportField.STACK_TRACE))
-            CrashReport.deliver(context, stackTrace, Process.myPid())
+            CrashReport.deliver(
+                context,
+                errorContent.getString(ReportField.STACK_TRACE).orEmpty(),
+                Process.myPid(),
+            )
         } catch (e: Exception) {
             Log.w("AcraReportSender", "Failed to deliver crash report", e)
         }

@@ -117,7 +117,7 @@
     <string name="crash_report_share">分享报告</string>
     <string name="crash_report_open_issue">打开 GitHub 问题页</string>
     <string name="crash_report_copied">崩溃报告已复制到剪贴板</string>
-    <string name="crash_report_notification">同文已崩溃，点击查看崩溃报告。</string>
+    <string name="crash_report_notification">%1$s 已崩溃，点击查看崩溃报告。</string>
     <string name="crash_report_unlock_required">请先解锁设备以继续。</string>
     <string name="virtual_keyboard">虚拟键盘</string>
     <string name="about">关于</string>

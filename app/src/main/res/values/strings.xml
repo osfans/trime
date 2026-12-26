@@ -116,7 +116,7 @@
     <string name="crash_report_share">Share report</string>
     <string name="crash_report_open_issue">Open GitHub issue</string>
     <string name="crash_report_copied">Crash report copied to clipboard</string>
-    <string name="crash_report_notification">Trime crashed. Tap to view the crash report.</string>
+    <string name="crash_report_notification">%1$s crashed. Tap to view the crash report.</string>
     <string name="crash_report_unlock_required">Unlock the device to continue.</string>
     <string name="clear">Clear screen</string>
     <string name="export">Export</string>

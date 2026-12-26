@@ -66,8 +66,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
                 android:resource="@xml/provider_paths" />
         </provider>
 
-        <!-- Declare ACRA's provider explicitly so manifest merging does not warn
-             about its tools:replace="android:authorities" attribute. -->
+        <!-- Keep in sync with acra-core's manifest; tools:replace avoids a merge warning. -->
         <provider
             android:name="org.acra.attachment.AcraContentProvider"
             android:authorities="${applicationId}.acra"
@@ -117,9 +116,13 @@ SPDX-License-Identifier: GPL-3.0-or-later
             android:directBootAware="true"
             android:excludeFromRecents="true"
             android:exported="false"
-            android:label="@string/crash_report_title"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize" />
+
+        <receiver
+            android:name=".crashreport.CrashReportDismissReceiver"
+            android:directBootAware="true"
+            android:exported="false" />
 
         <activity
             android:name=".ui.main.settings.theme.ThemeDiagnosticsActivity"

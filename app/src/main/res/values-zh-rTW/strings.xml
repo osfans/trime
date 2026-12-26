@@ -114,7 +114,7 @@
     <string name="crash_report_share">分享報告</string>
     <string name="crash_report_open_issue">開啟 GitHub 問題頁</string>
     <string name="crash_report_copied">當機報告已複製到剪貼簿</string>
-    <string name="crash_report_notification">同文已當機，點選檢視當機報告。</string>
+    <string name="crash_report_notification">%1$s 已當機，點選檢視當機報告。</string>
     <string name="crash_report_unlock_required">請先解鎖裝置以繼續。</string>
     <string name="real_time_logs">即時日誌</string>
     <string name="real_time_logs_clear">清除所有日誌</string>
