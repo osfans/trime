@@ -9,11 +9,12 @@ package com.osfans.trime.crashreport
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
-import android.content.SharedPreferences
+import android.util.AtomicFile
 import android.util.Log
-import androidx.core.content.edit
 import androidx.core.os.UserManagerCompat
 import org.acra.file.ReportLocator
+import java.io.File
+import java.io.FileOutputStream
 
 object CrashReport {
     const val EXTRA_STACK_TRACE = "crash_stack_trace"
@@ -22,26 +23,6 @@ object CrashReport {
 
     /** Stable id so a newer crash report replaces the previous notification. */
     const val NOTIFICATION_ID = 2337
-    private const val PENDING_PREFS = "crash_report_pending"
-    private const val KEY_STACK_TRACE = "stack_trace"
-    private const val KEY_PID = "pid"
-
-    data class Pending(
-        val stackTrace: String,
-        val pid: Int?,
-    )
-
-    fun truncate(stackTrace: String?): String = CrashReportFormatter.truncate(stackTrace)
-
-    fun createIntent(
-        context: Context,
-        stackTrace: String,
-        pid: Int?,
-    ): Intent = Intent(context, CrashReportActivity::class.java).apply {
-        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-        putExtra(EXTRA_STACK_TRACE, stackTrace)
-        pid?.takeIf { it > 0 }?.let { putExtra(EXTRA_PID, it) }
-    }
 
     @SuppressLint("LogNotTimber")
     fun deliver(
@@ -51,9 +32,7 @@ object CrashReport {
     ) {
         val trace = truncate(stackTrace)
         savePending(context, trace, pid)
-        // Post the notification before attempting the activity: it survives the process
-        // being killed and is the only reliable way to reopen the report when a background
-        // activity start is blocked or the process dies before the activity is shown.
+        // Notify before opening the activity: the notification is the reliable fallback.
         CrashNotification.show(context, trace, pid)
         try {
             context.startActivity(createIntent(context, trace, pid))
@@ -62,66 +41,121 @@ object CrashReport {
         }
     }
 
-    fun savePending(
+    fun createIntent(
+        context: Context,
+        stackTrace: String,
+        pid: Int?,
+    ): Intent = Intent(context, CrashReportActivity::class.java).apply {
+        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+        putExtra(EXTRA_STACK_TRACE, truncate(stackTrace))
+        pid?.takeIf { it > 0 }?.let { putExtra(EXTRA_PID, it) }
+    }
+
+    fun truncate(stackTrace: String?): String = CrashReportFormatter.truncate(stackTrace)
+
+    private fun savePending(
         context: Context,
         stackTrace: String,
         pid: Int,
     ) {
         try {
             val unlocked = UserManagerCompat.isUserUnlocked(context)
-            // Prefer credential-encrypted storage. Device-protected storage is only used
-            // before the first unlock, where CE storage does not exist yet; it is not
-            // encrypted at rest, so the exposure window is kept as short as possible.
-            val target = if (unlocked) cePrefs(context) else dePrefs(context)
-            val stale = if (unlocked) dePrefs(context) else cePrefs(context)
-            target.edit(commit = true) {
-                putString(KEY_STACK_TRACE, stackTrace)
-                putInt(KEY_PID, pid)
+            // Only remove the other store after the new report is written.
+            if (writePending(pendingFile(context, unlocked), stackTrace, pid)) {
+                try {
+                    deletePendingFile(pendingFile(context, !unlocked))
+                } catch (_: Exception) {}
             }
-            try {
-                stale.edit(commit = true) { clear() }
-            } catch (_: Exception) {
-                // The other store may be unavailable, e.g. CE storage before unlock.
-            }
-        } catch (_: Exception) {
-            // Crash reporting must never throw.
-        }
+        } catch (_: Exception) {}
     }
 
-    fun loadPending(context: Context): Pending? = try {
+    fun loadPending(context: Context): PendingReport? = try {
         val unlocked = UserManagerCompat.isUserUnlocked(context)
-        readPending(if (unlocked) cePrefs(context) else dePrefs(context))
-            ?: if (unlocked) readPending(dePrefs(context)) else null
+        readPending(pendingFile(context, unlocked))
+            ?: if (unlocked) readPending(pendingFile(context, false)) else null
     } catch (_: Exception) {
         null
     }
 
-    private fun readPending(prefs: SharedPreferences): Pending? {
-        val stackTrace = prefs.getString(KEY_STACK_TRACE, null)?.takeIf { it.isNotEmpty() } ?: return null
-        val pid = prefs.getInt(KEY_PID, -1).takeIf { it > 0 }
-        return Pending(stackTrace, pid)
+    fun clearPending(context: Context) {
+        try {
+            deletePendingFile(pendingFile(context, true))
+        } catch (_: Exception) {}
+        try {
+            deletePendingFile(pendingFile(context, false))
+        } catch (_: Exception) {}
+        clearAcraReports(context)
     }
 
-    fun clearPending(
+    private fun readPending(file: File): PendingReport? {
+        // .bak is included because AtomicFile may restore it.
+        if (!file.exists() && !File("${file.path}.bak").exists()) return null
+        val atomic = AtomicFile(file)
+        val text =
+            try {
+                atomic.openRead().bufferedReader().use { reader ->
+                    val builder = StringBuilder()
+                    val buffer = CharArray(4096)
+                    while (true) {
+                        val count = reader.read(buffer)
+                        if (count < 0) break
+                        builder.append(buffer, 0, count)
+                        if (builder.length > PendingReportFormat.MAX_FILE_SIZE) {
+                            deletePendingFile(file)
+                            return null
+                        }
+                    }
+                    builder.toString()
+                }
+            } catch (_: Exception) {
+                return null
+            }
+        val pending = PendingReportFormat.decode(text)
+        if (pending == null) deletePendingFile(file)
+        return pending
+    }
+
+    private fun writePending(
+        file: File,
+        stackTrace: String,
+        pid: Int,
+    ): Boolean {
+        val atomic = AtomicFile(file)
+        var out: FileOutputStream? = null
+        return try {
+            val stream = atomic.startWrite()
+            out = stream
+            stream.write(PendingReportFormat.encode(pid, stackTrace).toByteArray())
+            atomic.finishWrite(stream)
+            true
+        } catch (_: Exception) {
+            if (out != null) {
+                try {
+                    atomic.failWrite(out)
+                } catch (_: Exception) {}
+            }
+            false
+        }
+    }
+
+    private fun pendingFile(
         context: Context,
-        commit: Boolean = false,
-    ) {
-        // Both stores may hold a report depending on whether it was recorded before or
-        // after the last unlock, so clear both. UI callers use apply() to stay off the
-        // main thread's disk I/O path.
+        unlocked: Boolean,
+    ): File {
+        val base =
+            if (unlocked) {
+                context.noBackupFilesDir
+            } else {
+                context.createDeviceProtectedStorageContext().noBackupFilesDir
+            }
+        return File(base, "crash/pending.txt").apply { parentFile?.mkdirs() }
+    }
+
+    private fun deletePendingFile(file: File) {
         try {
-            cePrefs(context).edit(commit = commit) { clear() }
-        } catch (_: Exception) {
-            // CE storage may be unavailable before unlock.
-        }
-        try {
-            dePrefs(context).edit(commit = commit) { clear() }
-        } catch (_: Exception) {
-            // Crash reporting must never throw.
-        }
-        // ACRA normally deletes its report file after handing it to the sender; this is a
-        // safety net for the rare failure path, run when the user dismisses the report.
-        clearAcraReports(context)
+            // AtomicFile.delete() also removes .new and .bak.
+            AtomicFile(file).delete()
+        } catch (_: Exception) {}
     }
 
     private fun clearAcraReports(context: Context) {
@@ -129,14 +163,6 @@ object CrashReport {
             val locator = ReportLocator(context)
             locator.approvedReports.forEach { it.delete() }
             locator.unapprovedReports.forEach { it.delete() }
-        } catch (_: Exception) {
-            // Crash reporting must never throw.
-        }
+        } catch (_: Exception) {}
     }
-
-    private fun cePrefs(context: Context): SharedPreferences = context.getSharedPreferences(PENDING_PREFS, Context.MODE_PRIVATE)
-
-    private fun dePrefs(context: Context): SharedPreferences = context
-        .createDeviceProtectedStorageContext()
-        .getSharedPreferences(PENDING_PREFS, Context.MODE_PRIVATE)
 }

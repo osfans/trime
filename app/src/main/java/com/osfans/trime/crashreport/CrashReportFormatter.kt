@@ -6,13 +6,8 @@
 
 package com.osfans.trime.crashreport
 
-/**
- * Pure formatting helpers for the crash report, kept free of Android dependencies so they
- * can be covered by JVM unit tests.
- */
 object CrashReportFormatter {
-    /** Hard limit for a stack trace carried through an Intent or stored in preferences. */
-    private const val MAX_STACK_TRACE_SIZE = 128_000
+    internal const val MAX_STACK_TRACE_SIZE = 128_000
 
     /** GitHub rejects issue bodies longer than 65,536 characters; keep a safety margin. */
     private const val MAX_MARKDOWN_SIZE = 60_000
@@ -44,8 +39,6 @@ object CrashReportFormatter {
             buildString {
                 append("## Issue explanation (write below this line)\n\n")
                 append(comment.trim()).append("\n\n")
-                // DeviceInfo already carries package/version/OS/device/model/product, so the
-                // header only adds the display name instead of repeating those fields.
                 append("## Exception\n")
                 append("* __App Name:__ ").append(appName).append("\n\n")
                 append("## Device info\n```\n")

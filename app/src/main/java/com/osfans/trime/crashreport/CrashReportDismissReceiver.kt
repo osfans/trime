@@ -10,15 +10,11 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 
-/**
- * Clears the pending crash report when the user dismisses its notification, so the report
- * does not keep reopening on every app launch after the user has explicitly ignored it.
- */
 class CrashReportDismissReceiver : BroadcastReceiver() {
     override fun onReceive(
         context: Context,
         intent: Intent,
     ) {
-        CrashReport.clearPending(context, commit = true)
+        CrashReport.clearPending(context)
     }
 }
