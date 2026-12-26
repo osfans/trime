@@ -11,6 +11,10 @@
 # Keep JNI interface
 -keep class com.osfans.trime.core.* { *; }
 
+# ACRA loads the report sender through ServiceLoader; keep it for release builds.
+-keep class com.osfans.trime.crashreport.AcraReportSenderFactory { *; }
+-keep class com.osfans.trime.crashreport.AcraReportSender { *; }
+
 # remove kotlin null checks
 -assumenosideeffects class kotlin.jvm.internal.Intrinsics {
     static void checkNotNull(...);

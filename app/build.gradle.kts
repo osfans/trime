@@ -148,6 +148,7 @@ dependencies {
     implementation(libs.flexbox)
     implementation(libs.bravh)
     implementation(libs.timber)
+    implementation(libs.acra.core)
     implementation(libs.xxpermissions)
     implementation(libs.kodein.di)
     implementation(libs.kaml)

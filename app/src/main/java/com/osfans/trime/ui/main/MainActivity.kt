@@ -32,6 +32,7 @@ import com.hjq.permissions.permission.PermissionLists
 import com.osfans.trime.BuildConfig
 import com.osfans.trime.R
 import com.osfans.trime.core.data.UserDataManager
+import com.osfans.trime.crashreport.CrashReport
 import com.osfans.trime.daemon.launchOnReady
 import com.osfans.trime.data.prefs.AppPrefs
 import com.osfans.trime.data.soundeffect.SoundEffectManager
@@ -42,6 +43,7 @@ import com.osfans.trime.util.parcelable
 import com.osfans.trime.util.startActivity
 import com.osfans.trime.worker.BackgroundSyncWork
 import splitties.views.topPadding
+import timber.log.Timber
 
 class MainActivity : AppCompatActivity() {
     private val viewModel: MainViewModel by viewModels()
@@ -60,6 +62,15 @@ class MainActivity : AppCompatActivity() {
             }
         AppCompatDelegate.setDefaultNightMode(uiMode)
         super.onCreate(savedInstanceState)
+        CrashReport.loadPending(this)?.let { pending ->
+            try {
+                startActivity(CrashReport.createIntent(this, pending.stackTrace, pending.pid))
+                finish()
+                return
+            } catch (e: Exception) {
+                Timber.w(e, "Failed to restore pending crash report")
+            }
+        }
         if (SetupActivity.shouldShowUp()) {
             startActivity<SetupActivity>()
             finish()
