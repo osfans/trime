@@ -5,7 +5,7 @@
 name: 问题报告 / Bug Report
 description: 创建问题报告以帮助我们改进。 / Create a bug report to help us improve.
 labels:
-  - bug
+  - "type: bug"
 
 body:
   - type: textarea
