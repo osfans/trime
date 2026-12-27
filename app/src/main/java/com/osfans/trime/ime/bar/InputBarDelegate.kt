@@ -265,7 +265,7 @@ class InputBarDelegate(override val di: DI) :
             )
         alwaysUi.refreshColors()
         candidateUi.refreshColors()
-        // the compact candidate rows live inside candidateUi and re-bind via the delegate
+        // the inline candidate rows live inside candidateUi and re-bind via the delegate
         candidate.refreshColors()
         tabUi.refreshColors()
     }

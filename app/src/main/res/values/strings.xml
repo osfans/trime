@@ -244,7 +244,7 @@
     <string name="horizontal_candidate_style">Horizontal candidate style</string>
     <string name="horizontal_candidate_never_fill">Never fill width</string>
     <string name="horizontal_candidate_auto_fill">Fill width on demand</string>
-    <string name="horizontal_candidate_always_fill">Always fill width</string>
+    <string name="horizontal_candidate_equal_width">Equal-width fill</string>
     <string name="max_span_count">Maximum candidates per row</string>
     <string name="max_span_count_landscape">Maximum candidates per row (landscape)</string>
     <string name="user_dictionary">User dictionary</string>

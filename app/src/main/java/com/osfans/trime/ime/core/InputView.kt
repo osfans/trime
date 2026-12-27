@@ -29,6 +29,7 @@ import com.osfans.trime.ime.bar.InputBarDelegate
 import com.osfans.trime.ime.broadcast.EnterKeyDisplayDelegate
 import com.osfans.trime.ime.broadcast.InputBroadcastReceiver
 import com.osfans.trime.ime.broadcast.InputBroadcaster
+import com.osfans.trime.ime.candidates.CandidatePagingSession
 import com.osfans.trime.ime.candidates.compact.CompactCandidateDelegate
 import com.osfans.trime.ime.candidates.popup.PopupCandidatesMode
 import com.osfans.trime.ime.composition.PreeditDelegate
@@ -136,6 +137,7 @@ class InputView(
         bindSingleton<InputPageFactory> { TrimeInputPageFactory(di) }
         bindSingleton { InputNavigator(di) }
         bindSingleton { InputBarDelegate(di) }
+        bindSingleton { CandidatePagingSession(rime, service.lifecycleScope) }
         bindSingleton { CompactCandidateDelegate(di) }
         bindSingleton { KeyboardPage(di) }
         bindSingleton { LiquidPage(di) }
@@ -147,6 +149,7 @@ class InputView(
     private val enterKeyDisplay: EnterKeyDisplayDelegate by instance()
     private val preedit: PreeditDelegate by instance()
     private val pageHost: InputHost by instance()
+    private val candidateSession: CandidatePagingSession by instance()
     private val navigator: InputNavigator by instance()
     private val inputBar: InputBarDelegate by instance()
     private val keyboardPage: KeyboardPage by instance()
@@ -518,6 +521,7 @@ class InputView(
         // implies that InputView should not be attached again after detached.
         updateWindowViewHeightJob.cancel()
         navigator.disposeAll()
+        candidateSession.dispose()
         popup.root.removeAllViews()
         broadcaster.clear()
         // A drag or resize may be interrupted by the window going away; the

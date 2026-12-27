@@ -1,21 +1,20 @@
 /*
- * SPDX-FileCopyrightText: 2015 - 2024 Rime community
+ * SPDX-FileCopyrightText: 2015 - 2026 Rime community
+ *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-package com.osfans.trime.ime.candidates.unrolled
+package com.osfans.trime.ime.candidates
 
 import android.view.ViewGroup
-import androidx.paging.PagingDataAdapter
 import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
 import com.osfans.trime.core.CandidateProto
 import com.osfans.trime.data.theme.ThemeScope
-import com.osfans.trime.ime.candidates.CandidateItemUi
-import com.osfans.trime.ime.candidates.CandidateViewHolder
 
-open class PagingCandidateViewAdapter(
-    val scope: ThemeScope,
-) : PagingDataAdapter<CandidateProto, CandidateViewHolder>(diffCallback) {
+open class CandidateListAdapter(
+    private val scope: ThemeScope,
+) : ListAdapter<CandidateProto, CandidateViewHolder>(diffCallback) {
     companion object {
         private val diffCallback =
             object : DiffUtil.ItemCallback<CandidateProto>() {
@@ -31,16 +30,14 @@ open class PagingCandidateViewAdapter(
             }
     }
 
-    var highlightedIndex: Int = -1
-        private set
+    private var highlightedIndex: Int = -1
 
-    /**
-     * Sets the highlight without clearing the list. The expanded page seeds
-     * itself with the first page synchronously, so [refresh] would blank it for
-     * the frames until the pager delivers the same page again.
-     */
-    fun prepare(highlightedIndex: Int) {
-        this.highlightedIndex = highlightedIndex
+    fun setHighlighted(index: Int) {
+        val previous = highlightedIndex
+        if (previous == index) return
+        highlightedIndex = index
+        if (previous in 0 until itemCount) notifyItemChanged(previous)
+        if (index in 0 until itemCount) notifyItemChanged(index)
     }
 
     override fun onCreateViewHolder(
@@ -52,10 +49,6 @@ open class PagingCandidateViewAdapter(
         holder: CandidateViewHolder,
         position: Int,
     ) {
-        val item = getItem(position) ?: return
-        holder.ui.update(item, position == highlightedIndex)
-        holder.text = item.text
-        holder.comment = item.comment
-        holder.idx = position
+        holder.ui.update(getItem(position), position == highlightedIndex)
     }
 }

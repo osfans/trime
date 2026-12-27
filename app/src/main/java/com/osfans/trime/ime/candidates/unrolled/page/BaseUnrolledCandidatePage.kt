@@ -13,9 +13,6 @@ import android.view.View
 import androidx.lifecycle.LifecycleCoroutineScope
 import androidx.lifecycle.findViewTreeLifecycleOwner
 import androidx.lifecycle.lifecycleScope
-import androidx.paging.Pager
-import androidx.paging.PagingConfig
-import androidx.paging.PagingData
 import androidx.recyclerview.widget.RecyclerView
 import com.osfans.trime.core.CandidateProto
 import com.osfans.trime.core.Candidates
@@ -24,10 +21,11 @@ import com.osfans.trime.daemon.launchOnReady
 import com.osfans.trime.data.theme.Theme
 import com.osfans.trime.data.theme.ThemeScope
 import com.osfans.trime.ime.broadcast.InputBroadcastReceiver
+import com.osfans.trime.ime.candidates.CandidateListAdapter
+import com.osfans.trime.ime.candidates.CandidatePagingPhase
+import com.osfans.trime.ime.candidates.CandidatePagingSession
 import com.osfans.trime.ime.candidates.CandidateViewHolder
 import com.osfans.trime.ime.candidates.compact.CompactCandidateDelegate
-import com.osfans.trime.ime.candidates.unrolled.CandidatesPagingSource
-import com.osfans.trime.ime.candidates.unrolled.PagingCandidateViewAdapter
 import com.osfans.trime.ime.candidates.unrolled.UnrolledCandidateLayout
 import com.osfans.trime.ime.core.InputView
 import com.osfans.trime.ime.core.TrimeInputMethodService
@@ -36,22 +34,14 @@ import com.osfans.trime.ime.page.InputNavigator
 import com.osfans.trime.ime.page.InputPage
 import com.osfans.trime.ime.page.InputRoute
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import org.kodein.di.DI
 import org.kodein.di.instance
 import splitties.dimensions.dp
 import kotlin.math.max
 
-/**
- * The expanded candidate grid.
- *
- * It takes over the whole board area, including the candidate row, so the
- * inline row and the grid are never visible together. The grid shows the
- * candidate window from its first entry: the inline row only lays out a prefix
- * of it, so there is no later entry to start from.
- */
+/** Expanded candidate grid that shares the paging snapshot with the inline row. */
 abstract class BaseUnrolledCandidatePage(di: DI) :
     InputPage(di),
     InputBroadcastReceiver {
@@ -61,6 +51,7 @@ abstract class BaseUnrolledCandidatePage(di: DI) :
     private val inputView: InputView by instance()
     private val navigator: InputNavigator by instance()
     private val compactCandidate: CompactCandidateDelegate by instance()
+    private val candidateSession: CandidatePagingSession by instance()
     private val commonKeyboardActionListener: CommonKeyboardActionListener by instance()
 
     protected val theme: Theme
@@ -86,34 +77,32 @@ abstract class BaseUnrolledCandidatePage(di: DI) :
 
     override fun refreshColors() {
         if (!::candidateLayout.isInitialized) return
-        // the decorations share this drawable, so re-coloring its paint repaints the dividers
+        // The decorations share this drawable, so repainting it recolors every divider.
         separatorDrawable.paint.color = scope.colors.candidateSeparatorColor
         candidateLayout.refreshColors()
-        // visible rows re-apply their colors on rebind
-        adapter.notifyDataSetChanged()
+        if (adapter.itemCount > 0) adapter.notifyItemRangeChanged(0, adapter.itemCount)
     }
 
     abstract fun onCreateCandidateLayout(): UnrolledCandidateLayout
 
-    abstract val adapter: PagingCandidateViewAdapter
+    abstract val adapter: CandidateListAdapter
     abstract val layoutManager: RecyclerView.LayoutManager
 
-    /** Moves the grid towards the first candidate; driven by the column's up action. */
+    protected val isCandidateLayoutReady: Boolean
+        get() = ::candidateLayout.isInitialized
+
     abstract fun prevPage()
 
-    /** Moves the grid towards the last candidate; driven by the column's down action. */
     abstract fun nextPage()
 
     final override fun contentView(): View {
         candidateLayout =
             onCreateCandidateLayout().apply {
                 recyclerView.apply {
-                    // disable item cross-fade animation
                     itemAnimator = null
                 }
                 backButton.setOnClickListener { navigator.back() }
-                // Dispatched through the keyboard listener so Rime handles the
-                // deletion the same way the BackSpace key does.
+                // Dispatch Backspace through the keyboard listener so Rime handles deletion as usual.
                 backspaceButton.setOnClickListener {
                     commonKeyboardActionListener.listener.onKey(KeyEvent.KEYCODE_DEL, 0)
                 }
@@ -123,131 +112,130 @@ abstract class BaseUnrolledCandidatePage(di: DI) :
         return candidateLayout
     }
 
-    private val candidatesPager by lazy {
-        Pager(
-            config = PagingConfig(
-                pageSize = 48,
-                enablePlaceholders = false,
-            ),
-            pagingSourceFactory = {
-                CandidatesPagingSource(rime, total = compactCandidate.latestBulk?.total ?: -1)
-            },
-        )
-    }
-
-    private var candidatesSubmitJob: Job? = null
-    private var flushJob: Job? = null
+    private var candidatesJob: Job? = null
     private var pageScope: LifecycleCoroutineScope? = null
-
-    /** The newest update, kept while repeated ones are coalesced. */
-    private var pendingCandidates: Candidates.Bulk? = null
+    private var pendingScrollIndex = RecyclerView.NO_POSITION
+    private var seenRevision = -1L
+    private var lastSubmittedItems: List<CandidateProto>? = null
+    private var appliedItems: List<CandidateProto>? = null
 
     override fun onShown() {
-        // The page is attached by now; fall back to the service scope if the
-        // view tree owner is missing, so a missing owner cannot blank the board.
+        // Fall back to the service scope when the view-tree owner is missing.
         val lifecycleScope = candidateLayout.findViewTreeLifecycleOwner()?.lifecycleScope ?: service.lifecycleScope
         pageScope = lifecycleScope
-        adapter.prepare(compactCandidate.latestBulk?.highlighted ?: -1)
-        submit(lifecycleScope, seedFromBulk())
-    }
+        val lastVisible = compactCandidate.lastVisibleCandidateIndex
+        pendingScrollIndex = if (lastVisible > 0) lastVisible else RecyclerView.NO_POSITION
+        seenRevision = candidateSession.state.value.revision
+        lastSubmittedItems = adapter.currentList
+        appliedItems = adapter.currentList
 
-    /**
-     * A deletion hands out a different candidate window, and rows submitted for
-     * the old one would select the wrong entry, so the grid reloads from the
-     * first candidate. Held keys repeat fast, hence the coalescing.
-     */
-    override fun onCandidateListUpdate(data: Candidates.Bulk) {
-        val scope = pageScope ?: return
-        if (data.candidates.isEmpty()) {
-            // Nothing left to show; the inline row is empty as well.
-            navigator.back()
-            return
+        candidatesJob?.cancel()
+        candidatesJob =
+            lifecycleScope.launch {
+                candidateSession.state.collect { state ->
+                    if (pageScope !== lifecycleScope) return@collect
+                    if (state.revision != seenRevision) {
+                        seenRevision = state.revision
+                        pendingScrollIndex = 0
+                    }
+                    submitState(state.items, state.highlightedIndex)
+                }
+            }
+        if (canRetryAppend()) {
+            retryAppend()
         }
-        pendingCandidates = data
-        // One flush waits at a time. Restarting the delay on every bulk would
-        // starve it while a held key repeats faster than the delay.
-        if (flushJob?.isActive == true) return
-        flushJob =
-            scope.launch {
-                delay(UPDATE_COALESCE_MS)
-                val latest = pendingCandidates ?: return@launch
-                pendingCandidates = null
-                reload(latest)
-            }
     }
 
-    /** Reloads the grid from the first candidate of the newest window. */
-    private fun reload(bulk: Candidates.Bulk) {
-        val scope = pageScope ?: return
-        candidatesSubmitJob?.cancel()
-        candidatesSubmitJob =
-            scope.launch {
-                adapter.prepare(bulk.highlighted)
-                // The bulk list is free to read, so the new rows appear while
-                // the pager is still fetching the rest.
-                adapter.submitData(PagingData.from(bulk.candidates.toList()))
-                candidatesPager.flow.collectLatest {
-                    adapter.submitData(it)
-                }
-            }
-    }
+    protected fun canRetryAppend(): Boolean = candidateSession.state.value.phase == CandidatePagingPhase.ERROR
 
-    private fun submit(
-        scope: LifecycleCoroutineScope,
-        seed: PagingData<CandidateProto>?,
+    protected fun retryAppend() = candidateSession.retryAppend()
+
+    private fun submitState(
+        items: List<CandidateProto>,
+        highlightedIndex: Int,
     ) {
-        candidatesSubmitJob?.cancel()
-        candidatesSubmitJob =
-            scope.launch {
-                // Seed before the pager starts: the expanded page covers the bar,
-                // so an empty grid for the first frames reads as a flash where
-                // the candidate row used to be.
-                seed?.let { adapter.submitData(it) }
-                candidatesPager.flow.collectLatest {
-                    adapter.submitData(it)
-                }
-            }
+        adapter.setHighlighted(highlightedIndex)
+        if (lastSubmittedItems !== items) {
+            lastSubmittedItems = items
+            adapter.submitList(
+                items,
+                Runnable {
+                    appliedItems = items
+                    onItemsApplied()
+                },
+            )
+        } else if (lastSubmittedItems === appliedItems) {
+            onItemsApplied()
+        }
     }
 
-    /**
-     * Seeds the grid from the bulk candidates the inline row already holds:
-     * reading them is free, while asking Rime would block the main thread on
-     * the Rime dispatcher during a deploy.
-     */
-    private fun seedFromBulk(): PagingData<CandidateProto>? = compactCandidate.latestBulk?.candidates?.takeIf { it.isNotEmpty() }?.let {
-        PagingData.from(it.toList())
+    private fun onItemsApplied() {
+        if (pageScope == null) return
+        val recyclerView = candidateLayout.recyclerView
+        recyclerView.post {
+            if (pageScope == null) return@post
+            val target = pendingScrollIndex
+            if (target != RecyclerView.NO_POSITION && target in 0 until adapter.itemCount) {
+                pendingScrollIndex = RecyclerView.NO_POSITION
+                recyclerView.scrollToPosition(target)
+            }
+            updatePageControls()
+            recyclerView.postOnAnimation {
+                if (pageScope != null) updatePageControls()
+            }
+        }
+    }
+
+    protected open fun updatePageControls() {}
+
+    protected fun checkViewportPrefetch(lastVisible: Int) {
+        val count = adapter.itemCount
+        if (count == 0) return
+        if (lastVisible != RecyclerView.NO_POSITION && lastVisible >= count - 1 - 12) {
+            candidateSession.requestAppend()
+        }
+    }
+
+    override fun onCandidateListUpdate(data: Candidates.Bulk) {
+        if (pageScope == null) return
+        if (data.candidates.isEmpty()) {
+            navigator.back()
+        }
     }
 
     fun bindCandidateUiViewHolder(holder: CandidateViewHolder) {
         holder.itemView.run {
-            setOnClickListener { _ ->
-                rime.launchOnReady { it.selectCandidate(holder.idx, global = true) }
-                // Leaving from inside click dispatch would remove this view tree
-                // while it is still delivering the event.
+            setOnClickListener {
+                val index = holder.bindingAdapterPosition
+                if (index == RecyclerView.NO_POSITION) return@setOnClickListener
+                rime.launchOnReady { it.selectCandidate(index, global = true) }
+                // Reset after dispatch so the page is not removed while delivering the click.
                 holder.itemView.post { navigator.resetTo(InputRoute.Keyboard) }
             }
             setOnLongClickListener { view ->
-                inputView.showCandidateActionMenu(holder.idx, holder.text, view, global = true)
+                val index = holder.bindingAdapterPosition
+                if (index == RecyclerView.NO_POSITION) return@setOnLongClickListener true
+                inputView.showCandidateActionMenu(
+                    index,
+                    adapter.currentList.getOrNull(index)?.text.orEmpty(),
+                    view,
+                    global = true,
+                )
                 true
             }
         }
     }
 
-    override fun onHidden() = stopLoading()
+    override fun onHidden() = stopObserving()
 
-    override fun onDispose() = stopLoading()
+    override fun onDispose() = stopObserving()
 
-    private fun stopLoading() {
-        candidatesSubmitJob?.cancel()
-        candidatesSubmitJob = null
-        flushJob?.cancel()
-        flushJob = null
-        pendingCandidates = null
+    private fun stopObserving() {
+        candidatesJob?.cancel()
+        candidatesJob = null
+        pendingScrollIndex = RecyclerView.NO_POSITION
+        lastSubmittedItems = null
+        appliedItems = null
         pageScope = null
-    }
-
-    private companion object {
-        /** Long enough to merge a held key's repeats, short enough to feel instant. */
-        const val UPDATE_COALESCE_MS = 100L
     }
 }

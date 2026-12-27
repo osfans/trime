@@ -1,5 +1,6 @@
 /*
  * SPDX-FileCopyrightText: 2015 - 2026 Rime community
+ *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
@@ -15,8 +16,8 @@ import androidx.transition.Transition
 import com.google.android.flexbox.AlignItems
 import com.google.android.flexbox.FlexboxLayoutManager
 import com.google.android.flexbox.JustifyContent
+import com.osfans.trime.ime.candidates.CandidateListAdapter
 import com.osfans.trime.ime.candidates.CandidateViewHolder
-import com.osfans.trime.ime.candidates.unrolled.PagingCandidateViewAdapter
 import com.osfans.trime.ime.candidates.unrolled.UnrolledCandidateLayout
 import com.osfans.trime.ime.candidates.unrolled.decoration.FlexboxHorizontalDecoration
 import com.osfans.trime.ime.page.InputPage
@@ -33,7 +34,7 @@ class FlexboxUnrolledCandidatePage(di: DI) : BaseUnrolledCandidatePage(di) {
     }
 
     override val adapter by lazy {
-        object : PagingCandidateViewAdapter(scope) {
+        object : CandidateListAdapter(scope) {
             override fun onCreateViewHolder(
                 parent: ViewGroup,
                 viewType: Int,
@@ -70,17 +71,29 @@ class FlexboxUnrolledCandidatePage(di: DI) : BaseUnrolledCandidatePage(di) {
             adapter = this@FlexboxUnrolledCandidatePage.adapter
             layoutManager = this@FlexboxUnrolledCandidatePage.layoutManager
             addItemDecoration(FlexboxHorizontalDecoration(separatorDrawable))
-            addOnScrollListener(object : RecyclerView.OnScrollListener() {
-                override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-                    this@FlexboxUnrolledCandidatePage.layoutManager.apply {
-                        val first = findFirstCompletelyVisibleItemPosition()
-                        val last = findLastCompletelyVisibleItemPosition()
-                        candidateLayout.pageUpBtn.isEnabled = first > 0
-                        candidateLayout.pageDnBtn.isEnabled = last in 0 until itemCount - 1
+            addOnScrollListener(
+                object : RecyclerView.OnScrollListener() {
+                    override fun onScrolled(
+                        recyclerView: RecyclerView,
+                        dx: Int,
+                        dy: Int,
+                    ) {
+                        updatePageControls()
                     }
-                }
-            })
+                },
+            )
         }
+    }
+
+    override fun updatePageControls() {
+        if (!isCandidateLayoutReady) return
+        val first = layoutManager.findFirstCompletelyVisibleItemPosition()
+        val last = layoutManager.findLastCompletelyVisibleItemPosition()
+        candidateLayout.pageUpBtn.isEnabled = first > 0
+        candidateLayout.pageDnBtn.isEnabled =
+            last in 0 until layoutManager.itemCount - 1 ||
+            (last >= 0 && canRetryAppend())
+        checkViewportPrefetch(last)
     }
 
     override fun prevPage() {
@@ -91,11 +104,18 @@ class FlexboxUnrolledCandidatePage(di: DI) : BaseUnrolledCandidatePage(di) {
 
     override fun nextPage() {
         val last = layoutManager.findLastCompletelyVisibleItemPosition()
-        if (last < 0 || last >= layoutManager.itemCount - 1) return
+        if (last < 0) return
+        if (last >= layoutManager.itemCount - 1) {
+            retryAppend()
+            return
+        }
         smoothScrollTo(last + 1, LinearSmoothScroller.SNAP_TO_START)
     }
 
-    private fun smoothScrollTo(position: Int, snapPreference: Int) {
+    private fun smoothScrollTo(
+        position: Int,
+        snapPreference: Int,
+    ) {
         layoutManager.startSmoothScroll(
             object : LinearSmoothScroller(context) {
                 override fun getVerticalSnapPreference() = snapPreference

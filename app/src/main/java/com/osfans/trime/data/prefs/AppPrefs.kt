@@ -63,6 +63,13 @@ class AppPrefs(
         private var defaultInstance: AppPrefs? = null
 
         fun initDefault(sharedPreferences: SharedPreferences): AppPrefs {
+            CompactCandidateMode.fromLegacy(
+                sharedPreferences.getString(Keyboard.HORIZONTAL_CANDIDATE_MODE, null),
+            )?.let { mode ->
+                sharedPreferences.edit {
+                    putString(Keyboard.HORIZONTAL_CANDIDATE_MODE, mode.name)
+                }
+            }
             val instance = AppPrefs(sharedPreferences)
             defaultInstance = instance
             sharedPreferences.registerOnSharedPreferenceChangeListener(

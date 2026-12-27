@@ -13,5 +13,10 @@ enum class CompactCandidateMode(
 ) : PreferenceDelegateEnum {
     NEVER_FILL(R.string.horizontal_candidate_never_fill),
     AUTO_FILL(R.string.horizontal_candidate_auto_fill),
-    ALWAYS_FILL(R.string.horizontal_candidate_always_fill),
+    EQUAL_WIDTH(R.string.horizontal_candidate_equal_width),
+    ;
+
+    companion object {
+        internal fun fromLegacy(raw: String?): CompactCandidateMode? = if (raw == "ALWAYS_FILL") EQUAL_WIDTH else null
+    }
 }

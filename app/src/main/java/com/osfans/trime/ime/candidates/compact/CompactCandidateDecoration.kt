@@ -1,19 +1,20 @@
-// SPDX-FileCopyrightText: 2015 - 2024 Rime community
-//
-// SPDX-License-Identifier: GPL-3.0-or-later
+/*
+ * SPDX-FileCopyrightText: 2015 - 2026 Rime community
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
 
-package com.osfans.trime.ime.candidates.unrolled.decoration
+package com.osfans.trime.ime.candidates.compact
 
 import android.graphics.Canvas
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.view.View
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.flexbox.FlexboxLayoutManager
 import splitties.dimensions.dp
 
-class FlexboxVerticalDecoration(
-    val drawable: Drawable,
+class CompactCandidateDecoration(
+    private val drawable: Drawable,
 ) : RecyclerView.ItemDecoration() {
     override fun getItemOffsets(
         outRect: Rect,
@@ -22,18 +23,9 @@ class FlexboxVerticalDecoration(
         state: RecyclerView.State,
     ) {
         when (parent.layoutDirection) {
-            View.LAYOUT_DIRECTION_LTR -> {
-                outRect.right = drawable.intrinsicWidth
-            }
-
-            View.LAYOUT_DIRECTION_RTL -> {
-                outRect.left = drawable.intrinsicWidth
-            }
-
-            else -> {
-                // should not reach here
-                outRect.set(0, 0, 0, 0)
-            }
+            View.LAYOUT_DIRECTION_LTR -> outRect.right = drawable.intrinsicWidth
+            View.LAYOUT_DIRECTION_RTL -> outRect.left = drawable.intrinsicWidth
+            else -> outRect.setEmpty()
         }
     }
 
@@ -42,10 +34,10 @@ class FlexboxVerticalDecoration(
         parent: RecyclerView,
         state: RecyclerView.State,
     ) {
-        val layoutManager = parent.layoutManager as FlexboxLayoutManager
-        for (i in 0 until layoutManager.childCount) {
+        val inset = parent.dp(8)
+        for (i in 0 until parent.childCount) {
             val view = parent.getChildAt(i)
-            val lp = view.layoutParams as FlexboxLayoutManager.LayoutParams
+            val lp = view.layoutParams as RecyclerView.LayoutParams
             val left: Int
             val right: Int
             when (parent.layoutDirection) {
@@ -60,16 +52,13 @@ class FlexboxVerticalDecoration(
                 }
 
                 else -> {
-                    // should not reach here
                     left = view.left
                     right = left + drawable.intrinsicWidth
                 }
             }
             val top = view.top - lp.topMargin
             val bottom = view.bottom + lp.bottomMargin
-            // make the divider shorter
-            val vInset = parent.dp(8)
-            drawable.setBounds(left, top + vInset, right, bottom - vInset)
+            drawable.setBounds(left, top + inset, right, bottom - inset)
             drawable.draw(c)
         }
     }

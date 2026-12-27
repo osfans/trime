@@ -94,7 +94,9 @@ private fun KeyboardLayoutSection(
     val landscapeLabels = landscapeModes.map { stringResource(it.stringRes) }
     val candidateModes = remember { CompactCandidateMode.entries }
     val candidateLabels = candidateModes.map { stringResource(it.stringRes) }
-    val autoFillCandidates = horizontalCandidateMode == CompactCandidateMode.AUTO_FILL
+    val usesMaxSpanCount =
+        horizontalCandidateMode == CompactCandidateMode.AUTO_FILL ||
+            horizontalCandidateMode == CompactCandidateMode.EQUAL_WIDTH
 
     PreferenceSection(title = stringResource(R.string.section_layout)) {
         ListPreference(
@@ -134,7 +136,7 @@ private fun KeyboardLayoutSection(
             min = 1,
             max = 10,
             icon = R.drawable.ic_sym_grid_view_24,
-            enabled = autoFillCandidates,
+            enabled = usesMaxSpanCount,
         )
         PreferenceDivider()
         IntPreference(
@@ -143,7 +145,7 @@ private fun KeyboardLayoutSection(
             min = 4,
             max = 12,
             icon = R.drawable.ic_sym_grid_view_24,
-            enabled = autoFillCandidates,
+            enabled = usesMaxSpanCount,
         )
     }
 }

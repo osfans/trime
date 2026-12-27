@@ -242,7 +242,7 @@
     <string name="horizontal_candidate_style">橫向候選詞樣式</string>
     <string name="horizontal_candidate_never_fill">從不填充寬度</string>
     <string name="horizontal_candidate_auto_fill">按需填充寬度</string>
-    <string name="horizontal_candidate_always_fill">總是填充寬度</string>
+    <string name="horizontal_candidate_equal_width">等寬填充</string>
     <string name="max_span_count">每行最大候選詞數</string>
     <string name="max_span_count_landscape">每行最大候選詞數（橫屏）</string>
     <string name="user_dictionary">使用者詞典</string>
