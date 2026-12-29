@@ -10,7 +10,6 @@ import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.NinePatchDrawable
-import android.util.DisplayMetrics
 import timber.log.Timber
 import java.io.File
 import java.nio.ByteBuffer
@@ -22,7 +21,6 @@ import java.nio.ByteOrder
  */
 object NinePatchBitmapFactory {
     private const val NO_COLOR = 0x00000001
-    private const val TRANSPARENT_COLOR = 0x00000000
 
     fun createNinePatchDrawable(
         res: Resources?,
@@ -166,16 +164,6 @@ object NinePatchBitmapFactory {
             BitmapFactory.decodeStream(it)
         }
     }.getOrNull()
-
-    fun getDensityPostfix(res: Resources): String? = when (res.displayMetrics.densityDpi) {
-        DisplayMetrics.DENSITY_LOW -> "ldpi"
-        DisplayMetrics.DENSITY_MEDIUM -> "mdpi"
-        DisplayMetrics.DENSITY_HIGH -> "hdpi"
-        DisplayMetrics.DENSITY_XHIGH -> "xhdpi"
-        DisplayMetrics.DENSITY_XXHIGH -> "xxhdpi"
-        DisplayMetrics.DENSITY_XXXHIGH -> "xxxhdpi"
-        else -> null
-    }
 
     class RangeLists(
         val rangeListX: List<Range>,

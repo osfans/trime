@@ -378,12 +378,4 @@ object ColorManager {
 
         else -> drawable?.also { it.alpha = MathUtils.clamp(alpha, 0, 255) }
     }
-
-    fun getDecorDrawable(
-        colorKey: String,
-        borderColorKey: String? = null,
-        borderPx: Int = 0,
-        cornerRadius: Float = 0f,
-        alpha: Int = 255,
-    ): Drawable? = resolveDecorDrawable(requireScope(), colorKey, borderColorKey, borderPx, cornerRadius, alpha)
 }

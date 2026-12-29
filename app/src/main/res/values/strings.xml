@@ -91,7 +91,6 @@
     <string name="hook_ctrl_zy">Intercept Ctrl+Z/Y</string>
     <string name="key_swipe_velocity">Minimum swipe velocity</string>
     <string name="build_info">Build info</string>
-    <string name="telegram">Telegram</string>
     <string name="copy_done">Copied to clipboard</string>
     <string name="hook_shift_space">Ignore Shift lock for Space</string>
     <string name="test_input">Test input</string>
@@ -266,7 +265,6 @@
     <string name="clipboard_listening">Record clipboard history</string>
     <string name="clipboard_return_after_paste">Return after pasting</string>
     <string name="source_code">Source code</string>
-    <string name="git_repo">Git repository</string>
     <string name="light">Light</string>
     <string name="dark">Dark</string>
     <string name="never">Never</string>

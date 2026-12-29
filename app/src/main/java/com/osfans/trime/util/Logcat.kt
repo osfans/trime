@@ -7,10 +7,8 @@ package com.osfans.trime.util
 import android.os.Process
 import com.osfans.trime.R
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -32,15 +30,6 @@ class Logcat(
      * Nothing would be emitted until [initLogFlow] was called
      */
     val logFlow: SharedFlow<String> by lazy { flow.asSharedFlow() }
-
-    /**
-     * Get a snapshot of logcat
-     */
-    fun getLogAsync(): Deferred<Result<List<String>>> = async {
-        runCatching {
-            subprocess(*buildLogcatCommand(pid, "-d")).readLines()
-        }
-    }
 
     /**
      * Clear logcat

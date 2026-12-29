@@ -88,7 +88,6 @@
     <string name="hook_ctrl_zy">拦截 Ctrl+Z/Y</string>
     <string name="key_swipe_velocity">最小滑动速度</string>
     <string name="build_info">构建信息</string>
-    <string name="telegram">Telegram</string>
     <string name="copy_done">已复制到剪贴板</string>
     <string name="hook_shift_space">按空格键时忽略 Shift 锁定</string>
     <string name="test_input">测试输入</string>
@@ -263,7 +262,6 @@
     <string name="clipboard_return_after_paste">粘贴后返回</string>
     <string name="clipboard_mask_sensitive">隐藏敏感数据（如密码）</string>
     <string name="source_code">源代码</string>
-    <string name="git_repo">Git 仓库</string>
     <string name="light">亮色</string>
     <string name="dark">暗色</string>
     <string name="never">从不</string>

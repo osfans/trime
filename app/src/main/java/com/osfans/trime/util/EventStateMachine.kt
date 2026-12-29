@@ -65,13 +65,6 @@ class EventStateMachine<State : Any, Event : EventStateMachine.TransitionEvent<S
     ) {
         externalBooleanStates[key] = value
     }
-
-    fun getBooleanState(key: B) = externalBooleanStates[key]
-
-    fun unsafeJump(state: State) {
-        currentState = state
-        onNewStateListener?.invoke(state)
-    }
 }
 
 // DSL
