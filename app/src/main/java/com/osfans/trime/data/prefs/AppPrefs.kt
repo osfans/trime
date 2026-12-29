@@ -174,331 +174,48 @@ class AppPrefs(
             ALWAYS(R.string.always),
         }
 
-        val landscapeMode =
-            enum(
-                R.string.enable_landscape_mode,
-                LANDSCAPE_MODE,
-                LandscapeMode.NEVER,
-                icon = R.drawable.ic_sym_screen_rotation_24,
-                section = R.string.section_layout,
-            )
-        val splitSpacePercent =
-            int(
-                R.string.split_space_percent,
-                SPLIT_SPACE_PERCENT,
-                100,
-                0,
-                200,
-                "%",
-                icon = R.drawable.ic_sym_space_bar_24,
-                section = R.string.section_layout,
-            )
+        val landscapeMode = enum(LANDSCAPE_MODE, LandscapeMode.NEVER)
+        val splitSpacePercent = int(SPLIT_SPACE_PERCENT, 100)
+        val expandKeypressArea = bool(EXPAND_KEYPRESS_AREA, false)
+        val horizontalCandidateMode = enum(HORIZONTAL_CANDIDATE_MODE, CompactCandidateMode.NEVER_FILL)
+        val maxSpanCount = int(MAX_SPAN_COUNT, 6)
+        val maxSpanCountLandscape = int(MAX_SPAN_COUNT_LANDSCAPE, 8)
 
-        val expandKeypressArea = switch(
-            R.string.expand_keypress_area_to_edge,
-            EXPAND_KEYPRESS_AREA,
-            false,
-            icon = R.drawable.ic_sym_open_in_full_24,
-            section = R.string.section_layout,
-        )
+        val useSoftCursor = bool(USE_SOFT_CURSOR, true)
+        val hideInputBar = bool(HIDE_INPUT_BAR, false)
+        val hideKeySymbol = bool(HIDE_KEY_SYMBOL, false)
+        val hideKeyHint = bool(HIDE_KEY_HINT, false)
+        val popupOnKeyPress = bool(POPUP_ON_KEY_PRESS, false)
 
-        val horizontalCandidateMode =
-            enum(
-                R.string.horizontal_candidate_style,
-                HORIZONTAL_CANDIDATE_MODE,
-                CompactCandidateMode.NEVER_FILL,
-                icon = R.drawable.ic_sym_view_carousel_24,
-                section = R.string.section_layout,
-            )
+        val soundOnKeyPress = bool(SOUND_ON_KEYPRESS, false)
+        val soundVolume = int(KEY_SOUND_VOLUME, 10)
+        val useCustomSoundEffect = bool(USE_CUSTOM_SOUND_EFFECT, false)
+        val customSoundEffect = string(CUSTOM_SOUND_EFFECT, "")
 
-        val maxSpanCount =
-            int(
-                R.string.max_span_count,
-                MAX_SPAN_COUNT,
-                6,
-                1,
-                10,
-                icon = R.drawable.ic_sym_grid_view_24,
-                section = R.string.section_layout,
-                enableUiOn = {
-                    shared.getString(HORIZONTAL_CANDIDATE_MODE, null) ==
-                        CompactCandidateMode.AUTO_FILL.name
-                },
-            )
+        val vibrateOnKeyPress = bool(VIBRATE_ON_KEY_PRESS, false)
+        val vibrateOnKeyRelease = bool(VIBRATE_ON_KEY_RELEASE, false)
+        val vibrateOnKeyRepeat = bool(VIBRATE_ON_KEY_REPEAT, false)
+        val vibrationDuration = int(VIBRATION_DURATION, 0)
+        val vibrationAmplitude = int(VIBRATION_AMPLITUDE, 0)
 
-        val maxSpanCountLandscape =
-            int(
-                R.string.max_span_count_landscape,
-                MAX_SPAN_COUNT_LANDSCAPE,
-                8,
-                4,
-                12,
-                icon = R.drawable.ic_sym_grid_view_24,
-                section = R.string.section_layout,
-                enableUiOn = {
-                    shared.getString(HORIZONTAL_CANDIDATE_MODE, null) ==
-                        CompactCandidateMode.AUTO_FILL.name
-                },
-            )
+        val speakOnKeyPress = bool(SPEAK_ON_KEYPRESS, false)
+        val speakOnCommit = bool(SPEAK_ON_COMMIT, false)
 
-        val useSoftCursor = switch(
-            R.string.use_soft_cursor,
-            USE_SOFT_CURSOR,
-            true,
-            icon = R.drawable.ic_sym_edit_24,
-            section = R.string.section_indicators,
-        )
+        val swipeTravel = int(SWIPE_TRAVEL, 60)
+        val swipeVelocity = int(SWIPE_VELOCITY, 0)
+        val slideStepSize = int(SLIDE_STEP_SIZE, 24)
+        val longPressTimeout = int(LONG_PRESS_TIMEOUT, 300)
+        val repeatInterval = int(REPEAT_INTERVAL, 30)
+        val doubleTapTimeout = int(DOUBLE_TAP_TIMEOUT, 300)
 
-        val hideInputBar = switch(
-            R.string.hide_input_bar,
-            HIDE_INPUT_BAR,
-            false,
-            icon = R.drawable.ic_sym_visibility_off_24,
-            section = R.string.section_indicators,
-        )
-        val hideKeySymbol = switch(
-            R.string.hide_key_symbol,
-            HIDE_KEY_SYMBOL,
-            false,
-            icon = R.drawable.ic_sym_text_fields_24,
-            section = R.string.section_indicators,
-        )
-        val hideKeyHint = switch(
-            R.string.hide_key_hint,
-            HIDE_KEY_HINT,
-            false,
-            icon = R.drawable.ic_sym_keyboard_24,
-            section = R.string.section_indicators,
-        )
-        val popupOnKeyPress = switch(
-            R.string.popup_on_key_press,
-            POPUP_ON_KEY_PRESS,
-            false,
-            icon = R.drawable.ic_sym_chat_bubble_24,
-            section = R.string.section_indicators,
-        )
-
-        val soundOnKeyPress = switch(
-            R.string.sound_on_keypress,
-            SOUND_ON_KEYPRESS,
-            false,
-            icon = R.drawable.ic_sym_volume_up_24,
-            section = R.string.section_sound,
-        )
-        val soundVolume = int(
-            R.string.sound_volume,
-            KEY_SOUND_VOLUME,
-            10,
-            0,
-            100,
-            "%",
-            defaultLabel = R.string.system_default,
-            icon = R.drawable.ic_sym_graphic_eq_24,
-            section = R.string.section_sound,
-        ) { soundOnKeyPress.getValue() }
-        val useCustomSoundEffect = switch(
-            R.string.custom_sound_effect_enabled,
-            USE_CUSTOM_SOUND_EFFECT,
-            false,
-            icon = R.drawable.ic_sym_music_note_24,
-            section = R.string.section_sound,
-        ) { soundOnKeyPress.getValue() }
-        val customSoundEffect = string(
-            R.string.custom_sound_effect_name,
-            CUSTOM_SOUND_EFFECT,
-            "",
-            icon = R.drawable.ic_sym_library_music_24,
-            section = R.string.section_sound,
-        ) { soundOnKeyPress.getValue() && useCustomSoundEffect.getValue() }
-
-        val vibrateOnKeyPress = switch(
-            R.string.vibrate_on_key_press,
-            VIBRATE_ON_KEY_PRESS,
-            false,
-            icon = R.drawable.ic_sym_vibration_24,
-            section = R.string.section_vibration,
-        )
-        val vibrateOnKeyRelease = switch(
-            R.string.vibrate_on_key_release,
-            VIBRATE_ON_KEY_RELEASE,
-            false,
-            icon = R.drawable.ic_sym_vibration_24,
-            section = R.string.section_vibration,
-        ) { vibrateOnKeyPress.getValue() }
-        val vibrateOnKeyRepeat = switch(
-            R.string.vibrate_on_key_repeat,
-            VIBRATE_ON_KEY_REPEAT,
-            false,
-            icon = R.drawable.ic_sym_vibration_24,
-            section = R.string.section_vibration,
-        ) { vibrateOnKeyPress.getValue() }
-        val vibrationDuration = int(
-            R.string.vibration_duration,
-            VIBRATION_DURATION,
-            0,
-            0,
-            100,
-            "ms",
-            defaultLabel = R.string.system_default,
-            icon = R.drawable.ic_sym_timer_24,
-            section = R.string.section_vibration,
-        ) { vibrateOnKeyPress.getValue() }
-        val vibrationAmplitude = int(
-            R.string.vibration_amplitude,
-            VIBRATION_AMPLITUDE,
-            0,
-            0,
-            255,
-            defaultLabel = R.string.system_default,
-            icon = R.drawable.ic_sym_tune_24,
-            section = R.string.section_vibration,
-        ) { vibrateOnKeyPress.getValue() }
-
-        val speakOnKeyPress = switch(
-            R.string.speak_on_keypress,
-            SPEAK_ON_KEYPRESS,
-            false,
-            icon = R.drawable.ic_sym_record_voice_over_24,
-            section = R.string.section_speech,
-        )
-        val speakOnCommit = switch(
-            R.string.speak_on_commit,
-            SPEAK_ON_COMMIT,
-            false,
-            icon = R.drawable.ic_sym_record_voice_over_24,
-            section = R.string.section_speech,
-        )
-
-        val swipeTravel = int(
-            R.string.key_swipe_travel,
-            SWIPE_TRAVEL,
-            60,
-            0,
-            400,
-            "dp",
-            10,
-            R.string.disable,
-            useMinAsDefault = true,
-            icon = R.drawable.ic_sym_swipe_24,
-            section = R.string.section_gestures,
-        )
-
-        val swipeVelocity = int(
-            R.string.key_swipe_velocity,
-            SWIPE_VELOCITY,
-            0,
-            0,
-            10000,
-            "dp/s",
-            100,
-            R.string.disable,
-            icon = R.drawable.ic_sym_speed_24,
-            section = R.string.section_gestures,
-        )
-
-        val slideStepSize = int(
-            R.string.key_slide_step_size,
-            SLIDE_STEP_SIZE,
-            24,
-            1,
-            100,
-            "dp",
-            icon = R.drawable.ic_sym_open_with_24,
-            section = R.string.section_gestures,
-        )
-
-        val longPressTimeout = int(
-            R.string.key_long_press_timeout,
-            LONG_PRESS_TIMEOUT,
-            300,
-            100,
-            1000,
-            "ms",
-            10,
-            icon = R.drawable.ic_sym_timer_24,
-            section = R.string.section_gestures,
-        )
-
-        val repeatInterval = int(
-            R.string.key_repeat_interval,
-            REPEAT_INTERVAL,
-            30,
-            10,
-            100,
-            "ms",
-            10,
-            icon = R.drawable.ic_sym_repeat_24,
-            section = R.string.section_gestures,
-        )
-
-        val doubleTapTimeout = int(
-            R.string.key_double_tap_timeout,
-            DOUBLE_TAP_TIMEOUT,
-            300,
-            100,
-            1000,
-            "ms",
-            10,
-            icon = R.drawable.ic_sym_timer_24,
-            section = R.string.section_gestures,
-        )
-
-        val hookCtrlA = switch(
-            R.string.hook_ctrl_a,
-            HOOK_CTRL_A,
-            false,
-            icon = R.drawable.ic_sym_link_24,
-            section = R.string.section_key_hooks,
-        )
-        val hookCtrlCV = switch(
-            R.string.hook_ctrl_cv,
-            HOOK_CTRL_CV,
-            false,
-            icon = R.drawable.ic_sym_link_24,
-            section = R.string.section_key_hooks,
-        )
-        val hookCtrlLR = switch(
-            R.string.hook_ctrl_lr,
-            HOOK_CTRL_LR,
-            false,
-            icon = R.drawable.ic_sym_link_24,
-            section = R.string.section_key_hooks,
-        )
-        val hookCtrlZY = switch(
-            R.string.hook_ctrl_zy,
-            HOOK_CTRL_ZY,
-            false,
-            icon = R.drawable.ic_sym_link_24,
-            section = R.string.section_key_hooks,
-        )
-        val hookShiftSpace = switch(
-            R.string.hook_shift_space,
-            HOOK_SHIFT_SPACE,
-            false,
-            icon = R.drawable.ic_sym_link_24,
-            section = R.string.section_key_hooks,
-        )
-        val hookShiftNum = switch(
-            R.string.hook_shift_num,
-            HOOK_SHIFT_NUM,
-            false,
-            icon = R.drawable.ic_sym_link_24,
-            section = R.string.section_key_hooks,
-        )
-        val hookShiftSymbol = switch(
-            R.string.hook_shift_symbol,
-            HOOK_SHIFT_SYMBOL,
-            false,
-            icon = R.drawable.ic_sym_link_24,
-            section = R.string.section_key_hooks,
-        )
-        val hookShiftArrow = switch(
-            R.string.hook_shift_arrow,
-            HOOK_SHIFT_ARROW,
-            true,
-            icon = R.drawable.ic_sym_link_24,
-            section = R.string.section_key_hooks,
-        )
+        val hookCtrlA = bool(HOOK_CTRL_A, false)
+        val hookCtrlCV = bool(HOOK_CTRL_CV, false)
+        val hookCtrlLR = bool(HOOK_CTRL_LR, false)
+        val hookCtrlZY = bool(HOOK_CTRL_ZY, false)
+        val hookShiftSpace = bool(HOOK_SHIFT_SPACE, false)
+        val hookShiftNum = bool(HOOK_SHIFT_NUM, false)
+        val hookShiftSymbol = bool(HOOK_SHIFT_SYMBOL, false)
+        val hookShiftArrow = bool(HOOK_SHIFT_ARROW, true)
     }
 
     class Candidates(
@@ -510,27 +227,9 @@ class AppPrefs(
             const val POSITION = "candidates_window_position"
         }
 
-        val mode = enum(
-            R.string.show_candidates_window,
-            MODE,
-            PopupCandidatesMode.DISABLED,
-            icon = R.drawable.ic_sym_view_agenda_24,
-            section = R.string.section_display,
-        )
-        val layout = enum(
-            R.string.candidates_layout,
-            LAYOUT,
-            PopupCandidatesLayout.AUTOMATIC,
-            icon = R.drawable.ic_sym_dashboard_24,
-            section = R.string.section_display,
-        )
-        val position = enum(
-            R.string.candidates_window_position,
-            POSITION,
-            PopupPosition.BOTTOM_LEFT,
-            icon = R.drawable.ic_sym_pin_drop_24,
-            section = R.string.section_position,
-        )
+        val mode = enum(MODE, PopupCandidatesMode.DISABLED)
+        val layout = enum(LAYOUT, PopupCandidatesLayout.AUTOMATIC)
+        val position = enum(POSITION, PopupPosition.BOTTOM_LEFT)
     }
 
     /**
@@ -602,36 +301,10 @@ class AppPrefs(
             DARK(R.string.dark),
         }
 
-        val uiMode = enum(
-            R.string.ui_mode,
-            UI_MODE,
-            UiMode.AUTO,
-            icon = R.drawable.ic_sym_dark_mode_24,
-            section = R.string.section_appearance,
-        )
-        val dynamicColor = switch(
-            R.string.dynamic_color,
-            DYNAMIC_COLOR,
-            true,
-            R.string.dynamic_color_summary,
-            icon = R.drawable.ic_sym_palette_24,
-            section = R.string.section_appearance,
-        )
-        val showAppIcon = switch(
-            R.string.show_app_icon,
-            SHOW_APP_ICON,
-            true,
-            R.string.only_available_on_some_roms,
-            icon = R.drawable.ic_sym_apps_24,
-            section = R.string.section_system,
-        )
-        val ignoreSystemGestureInsets = switch(
-            R.string.ignore_system_gesture_insets,
-            IGNORE_SYSTEM_GESTURE_INSETS,
-            false,
-            icon = R.drawable.ic_sym_gesture_24,
-            section = R.string.section_system,
-        )
+        val uiMode = enum(UI_MODE, UiMode.AUTO)
+        val dynamicColor = bool(DYNAMIC_COLOR, true)
+        val showAppIcon = bool(SHOW_APP_ICON, true)
+        val ignoreSystemGestureInsets = bool(IGNORE_SYSTEM_GESTURE_INSETS, false)
     }
 
     fun syncToDeviceEncryptedStorage() {

@@ -53,6 +53,7 @@ fun IntPreference(
         icon = icon,
         enabled = enabled,
         modifier = modifier,
+        showChevron = false,
         onClick = { showDialog = true },
     )
 

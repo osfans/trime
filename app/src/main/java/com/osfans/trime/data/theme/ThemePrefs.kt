@@ -15,25 +15,9 @@ import com.osfans.trime.data.prefs.PreferenceDelegateOwner
 class ThemePrefs(
     sharedPrefs: SharedPreferences,
 ) : PreferenceDelegateOwner(sharedPrefs, R.string.theme) {
-    val selectedTheme =
-        string(
-            R.string.selected_theme,
-            SELECTED_THEME,
-            "trime",
-            R.string.selected_theme_summary,
-            icon = R.drawable.ic_sym_palette_24,
-            section = R.string.section_appearance,
-        )
+    val selectedTheme = string(SELECTED_THEME, "trime")
 
-    val normalModeColor =
-        string(
-            R.string.normal_mode_color,
-            NORMAL_MODE_COLOR,
-            "default",
-            R.string.normal_mode_color_summary,
-            icon = R.drawable.ic_sym_invert_colors_24,
-            section = R.string.section_appearance,
-        )
+    val normalModeColor = string(NORMAL_MODE_COLOR, "default")
 
     enum class NavbarBackground(
         override val stringRes: Int,
@@ -45,16 +29,12 @@ class ThemePrefs(
 
     val navbarBackground =
         enum(
-            R.string.navbar_background,
             NAVBAR_BACKGROUND,
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
                 NavbarBackground.FULL
             } else {
                 NavbarBackground.COLOR_ONLY
             },
-            icon = R.drawable.ic_sym_dock_to_bottom_24,
-            section = R.string.section_appearance,
-            enableUiOn = { Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM },
         ).apply {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                 sharedPreferences.edit {
@@ -63,14 +43,7 @@ class ThemePrefs(
             }
         }
 
-    val followSystemDayNight =
-        switch(
-            R.string.follow_system_day_night_color,
-            FOLLOW_SYSTEM_DAY_NIGHT,
-            false,
-            icon = R.drawable.ic_sym_brightness_auto_24,
-            section = R.string.section_appearance,
-        )
+    val followSystemDayNight = bool(FOLLOW_SYSTEM_DAY_NIGHT, false)
 
     companion object {
         const val SELECTED_THEME = "selected_theme"
