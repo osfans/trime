@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -62,6 +63,7 @@ fun UserDictionaryScreen(
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
+    val cardCorner = MaterialTheme.shapes.large.topStart
     val snackbarHostState = remember { SnackbarHostState() }
     val entries = remember { mutableStateListOf<String>() }
     val scope = rememberCoroutineScope()
@@ -150,10 +152,10 @@ fun UserDictionaryScreen(
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     shape = RoundedCornerShape(
-                        topStart = if (index == 0) 28.dp else 0.dp,
-                        topEnd = if (index == 0) 28.dp else 0.dp,
-                        bottomStart = if (index == entries.lastIndex) 28.dp else 0.dp,
-                        bottomEnd = if (index == entries.lastIndex) 28.dp else 0.dp,
+                        topStart = if (index == 0) cardCorner else CornerSize(0.dp),
+                        topEnd = if (index == 0) cardCorner else CornerSize(0.dp),
+                        bottomStart = if (index == entries.lastIndex) cardCorner else CornerSize(0.dp),
+                        bottomEnd = if (index == entries.lastIndex) cardCorner else CornerSize(0.dp),
                     ),
                     modifier = Modifier.fillMaxWidth(),
                 ) {

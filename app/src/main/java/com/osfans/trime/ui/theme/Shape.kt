@@ -10,9 +10,11 @@ import androidx.compose.material3.Shapes
 import androidx.compose.ui.unit.dp
 
 internal val TrimeShapes = Shapes(
+    // Compact scale: M3 cards use 12dp, while 20dp keeps dialogs/sheets softer
+    // than 16dp but avoids the default M3 28dp rounding.
     extraSmall = RoundedCornerShape(4.dp),
     small = RoundedCornerShape(8.dp),
-    medium = RoundedCornerShape(12.dp),
-    large = RoundedCornerShape(16.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+    medium = RoundedCornerShape(10.dp),
+    large = RoundedCornerShape(12.dp),
+    extraLarge = RoundedCornerShape(20.dp),
 )

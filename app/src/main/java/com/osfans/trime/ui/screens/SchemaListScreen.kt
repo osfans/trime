@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -69,6 +70,7 @@ fun SchemaListScreen(
 ) {
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
+    val cardCorner = MaterialTheme.shapes.large.topStart
     val snackbarHostState = remember { SnackbarHostState() }
     val entries = remember { mutableStateListOf<SchemaItem>() }
     val selectedIds = remember { mutableStateListOf<String>() }
@@ -217,10 +219,10 @@ fun SchemaListScreen(
                     Surface(
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         shape = RoundedCornerShape(
-                            topStart = if (index == 0) 28.dp else 0.dp,
-                            topEnd = if (index == 0) 28.dp else 0.dp,
-                            bottomStart = if (index == entries.lastIndex) 28.dp else 0.dp,
-                            bottomEnd = if (index == entries.lastIndex) 28.dp else 0.dp,
+                            topStart = if (index == 0) cardCorner else CornerSize(0.dp),
+                            topEnd = if (index == 0) cardCorner else CornerSize(0.dp),
+                            bottomStart = if (index == entries.lastIndex) cardCorner else CornerSize(0.dp),
+                            bottomEnd = if (index == entries.lastIndex) cardCorner else CornerSize(0.dp),
                         ),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
