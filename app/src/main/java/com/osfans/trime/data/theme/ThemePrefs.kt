@@ -14,7 +14,7 @@ import com.osfans.trime.data.prefs.PreferenceDelegateOwner
 
 class ThemePrefs(
     sharedPrefs: SharedPreferences,
-) : PreferenceDelegateOwner(sharedPrefs, R.string.theme) {
+) : PreferenceDelegateOwner(sharedPrefs) {
     val selectedTheme = string(SELECTED_THEME, "trime")
 
     val normalModeColor = string(NORMAL_MODE_COLOR, "default")

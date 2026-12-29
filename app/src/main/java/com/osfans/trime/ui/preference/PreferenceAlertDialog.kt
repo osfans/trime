@@ -11,7 +11,7 @@ import androidx.compose.runtime.Composable
 @Composable
 fun PreferenceAlertDialog(
     onDismissRequest: () -> Unit,
-    title: @Composable () -> Unit,
+    title: (@Composable () -> Unit)? = null,
     text: @Composable () -> Unit,
     confirmButton: @Composable () -> Unit = {},
     dismissButton: @Composable () -> Unit = {},

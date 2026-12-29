@@ -16,9 +16,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.osfans.trime.R
-import com.osfans.trime.ui.common.SettingsClickItem
-import com.osfans.trime.ui.common.SettingsDivider
-import com.osfans.trime.ui.common.SettingsSection
+import com.osfans.trime.ui.preference.Preference
+import com.osfans.trime.ui.preference.PreferenceDivider
+import com.osfans.trime.ui.preference.PreferenceSection
 
 private data class MainEntry(
     @StringRes val title: Int,
@@ -78,14 +78,14 @@ fun MainScreen(
         contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
     ) {
         items(mainSections, key = { it.first }) { (sectionTitle, entries) ->
-            SettingsSection(title = stringResource(sectionTitle)) {
+            PreferenceSection(title = stringResource(sectionTitle)) {
                 entries.forEachIndexed { index, entry ->
-                    SettingsClickItem(
+                    Preference(
                         title = stringResource(entry.title),
                         icon = entry.icon,
                         onClick = { onNavigate(entry.route) },
                     )
-                    if (index != entries.lastIndex) SettingsDivider()
+                    if (index != entries.lastIndex) PreferenceDivider()
                 }
             }
         }

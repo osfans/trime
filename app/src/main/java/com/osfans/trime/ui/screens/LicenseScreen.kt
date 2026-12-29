@@ -40,7 +40,7 @@ import com.mikepenz.aboutlibraries.Libs
 import com.mikepenz.aboutlibraries.entity.License
 import com.osfans.trime.R
 import com.osfans.trime.ui.common.LoadingContent
-import com.osfans.trime.ui.common.SettingsClickItem
+import com.osfans.trime.ui.preference.Preference
 import com.osfans.trime.util.toast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -106,7 +106,7 @@ fun LicenseScreen(modifier: Modifier = Modifier) {
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 4.dp),
             ) {
-                SettingsClickItem(
+                Preference(
                     title = "${entry.uniqueId}:${entry.artifactVersion}",
                     summary = entry.licenses.joinToString { it.spdxId ?: it.name },
                     icon = R.drawable.ic_sym_description_24,

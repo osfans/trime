@@ -92,7 +92,7 @@ class AppPrefs(
 
     class General(
         shared: SharedPreferences,
-    ) : PreferenceDelegateOwner(shared, R.string.general) {
+    ) : PreferenceDelegateOwner(shared) {
         companion object {
             const val INLINE_PREEDIT_MODE = "inline_preedit_mode"
             const val ASCII_SWITCH_TIPS = "ascii_switch_tips"
@@ -123,7 +123,7 @@ class AppPrefs(
      */
     class Keyboard(
         shared: SharedPreferences,
-    ) : PreferenceDelegateOwner(shared, R.string.virtual_keyboard) {
+    ) : PreferenceDelegateOwner(shared) {
         companion object {
             const val LANDSCAPE_MODE = "keyboard_landscape_mode"
             const val SPLIT_SPACE_PERCENT = "keyboard_split_space"
@@ -220,7 +220,7 @@ class AppPrefs(
 
     class Candidates(
         shared: SharedPreferences,
-    ) : PreferenceDelegateOwner(shared, R.string.candidates_window) {
+    ) : PreferenceDelegateOwner(shared) {
         companion object {
             const val MODE = "show_candidates_window"
             const val LAYOUT = "candidates_layout"
@@ -248,13 +248,7 @@ class AppPrefs(
             const val LAST_BACKGROUND_SYNC_TIME = "last_background_sync_time"
         }
 
-        val dataStorageMode = enum(
-            R.string.data_storage_mode,
-            DATA_STORAGE_MODE,
-            DataStorageMode.EXTERNAL_SYNC,
-            icon = R.drawable.ic_sym_storage_24,
-            section = R.string.storage,
-        )
+        val dataStorageMode = enum(DATA_STORAGE_MODE, DataStorageMode.EXTERNAL_SYNC)
         val externalRimeTreeUri = string(EXTERNAL_RIME_TREE_URI, "")
         val periodicBackgroundSync = bool(PERIODIC_BACKGROUND_SYNC, false)
         val periodicBackgroundSyncInterval = int(PERIODIC_BACKGROUND_SYNC_INTERVAL, 30)
@@ -264,7 +258,7 @@ class AppPrefs(
 
     class Clipboard(
         shared: SharedPreferences,
-    ) : PreferenceDelegateOwner(shared, R.string.clipboard) {
+    ) : PreferenceDelegateOwner(shared) {
         companion object {
             const val CLIPBOARD_LISTENING = "clipboard_listening"
             const val CLIPBOARD_LIMIT = "clipboard_clipboard_limit"
@@ -287,7 +281,7 @@ class AppPrefs(
 
     class Advanced(
         shared: SharedPreferences,
-    ) : PreferenceDelegateOwner(shared, R.string.advanced) {
+    ) : PreferenceDelegateOwner(shared) {
         companion object {
             const val UI_MODE = "ui_mode"
             const val SHOW_APP_ICON = "show_app_icon"

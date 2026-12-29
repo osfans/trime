@@ -21,9 +21,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.osfans.trime.R
-import com.osfans.trime.ui.common.SettingsClickItem
-import com.osfans.trime.ui.common.SettingsDivider
-import com.osfans.trime.ui.common.SettingsSection
+import com.osfans.trime.ui.preference.Preference
+import com.osfans.trime.ui.preference.PreferenceDivider
+import com.osfans.trime.ui.preference.PreferenceSection
 import com.osfans.trime.util.AppUtils
 import com.osfans.trime.util.Logcat
 
@@ -42,20 +42,20 @@ fun DeveloperScreen(
         contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
     ) {
         item {
-            SettingsSection(title = stringResource(R.string.section_tools)) {
-                SettingsClickItem(
+            PreferenceSection(title = stringResource(R.string.section_tools)) {
+                Preference(
                     title = stringResource(R.string.test_input),
                     icon = R.drawable.ic_sym_input_24,
                     onClick = onOpenTestInput,
                 )
-                SettingsDivider()
-                SettingsClickItem(
+                PreferenceDivider()
+                Preference(
                     title = stringResource(R.string.real_time_logs),
                     icon = R.drawable.ic_sym_terminal_24,
                     onClick = { AppUtils.launchLogActivity(context) },
                 )
-                SettingsDivider()
-                SettingsClickItem(
+                PreferenceDivider()
+                Preference(
                     title = stringResource(R.string.real_time_logs_clear),
                     icon = R.drawable.ic_sym_delete_sweep_24,
                     onClick = { dialog = DeveloperDialog.ClearLogs },

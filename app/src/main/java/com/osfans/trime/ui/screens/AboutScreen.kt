@@ -25,9 +25,9 @@ import androidx.core.net.toUri
 import com.osfans.trime.BuildConfig
 import com.osfans.trime.R
 import com.osfans.trime.ui.common.AppIcon
-import com.osfans.trime.ui.common.SettingsClickItem
-import com.osfans.trime.ui.common.SettingsDivider
-import com.osfans.trime.ui.common.SettingsSection
+import com.osfans.trime.ui.preference.Preference
+import com.osfans.trime.ui.preference.PreferenceDivider
+import com.osfans.trime.ui.preference.PreferenceSection
 import com.osfans.trime.util.Const
 import com.osfans.trime.util.formatDateTime
 import com.osfans.trime.util.toast
@@ -71,8 +71,8 @@ fun AboutScreen(
             }
         }
         item {
-            SettingsSection(title = stringResource(R.string.section_version)) {
-                SettingsClickItem(
+            PreferenceSection(title = stringResource(R.string.section_version)) {
+                Preference(
                     title = stringResource(R.string.current_version),
                     summary = Const.VERSION_NAME,
                     icon = R.drawable.ic_sym_info_24,
@@ -80,8 +80,8 @@ fun AboutScreen(
                         openUri("${BuildConfig.BUILD_GIT_REPO}/commit/${BuildConfig.BUILD_COMMIT_HASH}")
                     },
                 )
-                SettingsDivider()
-                SettingsClickItem(
+                PreferenceDivider()
+                Preference(
                     title = stringResource(R.string.librime_version),
                     summary = BuildConfig.LIBRIME_VERSION,
                     icon = R.drawable.ic_sym_memory_24,
@@ -90,8 +90,8 @@ fun AboutScreen(
                         openUri("${Const.LIBRIME_URL}/commit/$hash")
                     },
                 )
-                SettingsDivider()
-                SettingsClickItem(
+                PreferenceDivider()
+                Preference(
                     title = stringResource(R.string.opencc_version),
                     summary = BuildConfig.OPENCC_VERSION,
                     icon = R.drawable.ic_sym_translate_24,
@@ -100,8 +100,8 @@ fun AboutScreen(
                         openUri("${Const.OPENCC_URL}/commit/$hash")
                     },
                 )
-                SettingsDivider()
-                SettingsClickItem(
+                PreferenceDivider()
+                Preference(
                     title = stringResource(R.string.build_info),
                     summary = buildInfo,
                     summaryMaxLines = Int.MAX_VALUE,
@@ -118,28 +118,28 @@ fun AboutScreen(
             }
         }
         item {
-            SettingsSection(title = stringResource(R.string.section_links)) {
-                SettingsClickItem(
+            PreferenceSection(title = stringResource(R.string.section_links)) {
+                Preference(
                     title = stringResource(R.string.privacy_policy),
                     icon = R.drawable.ic_sym_privacy_tip_24,
                     onClick = { openUri(Const.PRIVACY_POLICY_URL) },
                 )
-                SettingsDivider()
-                SettingsClickItem(
+                PreferenceDivider()
+                Preference(
                     title = stringResource(R.string.source_code),
                     summary = BuildConfig.BUILD_GIT_REPO,
                     icon = R.drawable.ic_sym_code_24,
                     onClick = { openUri(BuildConfig.BUILD_GIT_REPO) },
                 )
-                SettingsDivider()
-                SettingsClickItem(
+                PreferenceDivider()
+                Preference(
                     title = stringResource(R.string.license),
                     summary = Const.LICENSE_SPDX_ID,
                     icon = R.drawable.ic_sym_description_24,
                     onClick = { openUri(Const.LICENSE_URL) },
                 )
-                SettingsDivider()
-                SettingsClickItem(
+                PreferenceDivider()
+                Preference(
                     title = stringResource(R.string.open_source_licenses),
                     summary = stringResource(R.string.licenses_of_third_party_libraries),
                     icon = R.drawable.ic_sym_library_books_24,
@@ -148,22 +148,22 @@ fun AboutScreen(
             }
         }
         item {
-            SettingsSection(title = stringResource(R.string.section_community)) {
-                SettingsClickItem(
+            PreferenceSection(title = stringResource(R.string.section_community)) {
+                Preference(
                     title = stringResource(R.string.qq_group_1),
                     summary = Const.QQ_GROUP_1_NUM,
                     icon = R.drawable.ic_sym_forum_24,
                     onClick = { openUri(Const.QQ_GROUP_1_URL) },
                 )
-                SettingsDivider()
-                SettingsClickItem(
+                PreferenceDivider()
+                Preference(
                     title = stringResource(R.string.qq_group_2),
                     summary = Const.QQ_GROUP_2_NUM,
                     icon = R.drawable.ic_sym_forum_24,
                     onClick = { openUri(Const.QQ_GROUP_2_URL) },
                 )
-                SettingsDivider()
-                SettingsClickItem(
+                PreferenceDivider()
+                Preference(
                     title = stringResource(R.string.rime_qq_group),
                     summary = Const.RIME_QQ_GROUP_NUM,
                     icon = R.drawable.ic_sym_forum_24,

@@ -9,13 +9,8 @@ import com.osfans.trime.util.WeakHashSet
 abstract class PreferenceDelegateProvider {
     private val _preferenceDelegates: MutableMap<String, PreferenceDelegate<*>> = mutableMapOf()
 
-    private val _preferenceDelegatesUi: MutableList<PreferenceDelegateUi<*>> = mutableListOf()
-
     val preferenceDelegates: Map<String, PreferenceDelegate<*>>
         get() = _preferenceDelegates
-
-    val preferenceDelegatesUi: List<PreferenceDelegateUi<*>>
-        get() = _preferenceDelegatesUi
 
     fun interface OnChangeListener {
         fun onChange(key: String)
@@ -35,10 +30,6 @@ abstract class PreferenceDelegateProvider {
         val preference = _preferenceDelegates[key] ?: return
         onChangeListeners.forEach { it.onChange(key) }
         preference.notifyChange()
-    }
-
-    fun PreferenceDelegateUi<*>.registerUi() {
-        _preferenceDelegatesUi.add(this)
     }
 
     fun PreferenceDelegate<*>.register() {

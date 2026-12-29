@@ -5,41 +5,40 @@
 
 package com.osfans.trime.ui.settings
 
-import android.content.Context
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.LifecycleCoroutineScope
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.lifecycleScope
 import com.osfans.trime.R
 import com.osfans.trime.data.prefs.AppPrefs
+import com.osfans.trime.data.soundeffect.SoundEffectManager
 import com.osfans.trime.ime.candidates.compact.CompactCandidateMode
-import com.osfans.trime.ui.main.settings.SoundEffectPickerDialog
 import com.osfans.trime.ui.preference.IntPreference
 import com.osfans.trime.ui.preference.ListPreference
 import com.osfans.trime.ui.preference.Preference
 import com.osfans.trime.ui.preference.PreferenceDivider
 import com.osfans.trime.ui.preference.PreferenceScreen
 import com.osfans.trime.ui.preference.PreferenceSection
+import com.osfans.trime.ui.preference.SingleChoiceDialog
 import com.osfans.trime.ui.preference.SwitchPreference
 import com.osfans.trime.ui.preference.rememberPreferenceState
 
 @Composable
 fun KeyboardSettingsScreen(modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val lifecycleScope = LocalLifecycleOwner.current.lifecycleScope
     val prefs = remember { AppPrefs.defaultInstance().keyboard }
     val horizontalCandidateMode = rememberPreferenceState(prefs.horizontalCandidateMode).value
     val soundOnKeyPress = rememberPreferenceState(prefs.soundOnKeyPress).value
     val useCustomSoundEffect = rememberPreferenceState(prefs.useCustomSoundEffect).value
     val vibrateOnKeyPress = rememberPreferenceState(prefs.vibrateOnKeyPress).value
+    var showSoundPicker by rememberSaveable { mutableStateOf(false) }
 
     PreferenceScreen {
         LazyColumn(
@@ -64,10 +63,9 @@ fun KeyboardSettingsScreen(modifier: Modifier = Modifier) {
             item {
                 KeyboardSoundSection(
                     prefs = prefs,
-                    context = context,
-                    lifecycleScope = lifecycleScope,
                     soundOnKeyPress = soundOnKeyPress,
                     useCustomSoundEffect = useCustomSoundEffect,
+                    onPickSound = { showSoundPicker = true },
                 )
             }
             item {
@@ -80,6 +78,10 @@ fun KeyboardSettingsScreen(modifier: Modifier = Modifier) {
                 KeyboardSpeechSection(prefs)
             }
         }
+    }
+
+    if (showSoundPicker) {
+        SoundEffectPickerDialog(onDismiss = { showSoundPicker = false })
     }
 }
 
@@ -184,10 +186,9 @@ private fun KeyboardIndicatorsSection(prefs: AppPrefs.Keyboard) {
 @Composable
 private fun KeyboardSoundSection(
     prefs: AppPrefs.Keyboard,
-    context: Context,
-    lifecycleScope: LifecycleCoroutineScope,
     soundOnKeyPress: Boolean,
     useCustomSoundEffect: Boolean,
+    onPickSound: () -> Unit,
 ) {
     PreferenceSection(title = stringResource(R.string.section_sound)) {
         SwitchPreference(
@@ -219,11 +220,30 @@ private fun KeyboardSoundSection(
             icon = R.drawable.ic_sym_library_music_24,
             enabled = soundOnKeyPress && useCustomSoundEffect,
             showChevron = false,
-            onClick = {
-                SoundEffectPickerDialog.build(lifecycleScope, context).show()
-            },
+            onClick = onPickSound,
         )
     }
+}
+
+@Composable
+private fun SoundEffectPickerDialog(onDismiss: () -> Unit) {
+    val effects = remember { SoundEffectManager.getAllSoundEffects().map { it.name } }
+    val current = SoundEffectManager.activeSoundEffect?.name ?: ""
+    val currentIndex = effects.indexOf(current)
+
+    SingleChoiceDialog(
+        title = stringResource(R.string.custom_sound_effect_name),
+        entries = effects,
+        selectedIndex = currentIndex,
+        emptyMessage = stringResource(R.string.no_effect_to_select),
+        onSelect = { index ->
+            if (index != currentIndex) {
+                SoundEffectManager.switchEffect(effects[index])
+            }
+            onDismiss()
+        },
+        onDismiss = onDismiss,
+    )
 }
 
 @Composable
