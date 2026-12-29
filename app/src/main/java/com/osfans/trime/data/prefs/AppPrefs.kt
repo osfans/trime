@@ -17,7 +17,6 @@ import com.osfans.trime.ime.candidates.popup.PopupCandidatesMode
 import com.osfans.trime.ime.composition.PopupPosition
 import com.osfans.trime.ime.core.InlinePreeditMode
 import com.osfans.trime.ime.keyboard.FloatingKeyboardPrefs
-import com.osfans.trime.util.InputMethodUtils
 import com.osfans.trime.util.appContext
 import com.osfans.trime.util.defaultSharedPreferences
 import java.lang.ref.WeakReference
@@ -111,54 +110,12 @@ class AppPrefs(
             fun isPerApp() = this == PER_APP
         }
 
-        val inlinePreeditMode = enum(
-            R.string.inline_preedit_mode,
-            INLINE_PREEDIT_MODE,
-            InlinePreeditMode.DISABLE,
-            icon = R.drawable.ic_sym_edit_note_24,
-            section = R.string.section_typing,
-        )
-        val asciiSwitchTips = switch(
-            R.string.ascii_switch_tips,
-            ASCII_SWITCH_TIPS,
-            true,
-            icon = R.drawable.ic_sym_chat_bubble_24,
-            section = R.string.section_typing,
-        )
-        val inlineSuggestions = switch(
-            R.string.inline_suggestions,
-            INLINE_SUGGESTIONS,
-            true,
-            icon = R.drawable.ic_sym_lightbulb_24,
-            section = R.string.section_typing,
-        )
-        val respectPrivateInput = switch(
-            R.string.respect_private_input,
-            RESPECT_PRIVATE_INPUT,
-            true,
-            R.string.respect_private_input_summary,
-            icon = R.drawable.ic_sym_visibility_off_24,
-            section = R.string.section_typing,
-        )
-        val sharedInputState = enum(
-            R.string.shared_input_state,
-            SHARED_INPUT_STATE,
-            SharedInputState.GLOBAL,
-            icon = R.drawable.ic_sym_sync_alt_24,
-            section = R.string.section_sharing,
-        )
-
-        val preferredVoiceInput = list(
-            R.string.preferred_voice_input,
-            PREFERRED_VOICE_INPUT,
-            "",
-            { InputMethodUtils.voiceInputMethods().map { it.first.packageName } },
-            { ctx ->
-                InputMethodUtils.voiceInputMethods().map { it.first.loadLabel(ctx.packageManager) }
-            },
-            icon = R.drawable.ic_sym_mic_24,
-            section = R.string.section_voice_input,
-        )
+        val inlinePreeditMode = enum(INLINE_PREEDIT_MODE, InlinePreeditMode.DISABLE)
+        val asciiSwitchTips = bool(ASCII_SWITCH_TIPS, true)
+        val inlineSuggestions = bool(INLINE_SUGGESTIONS, true)
+        val respectPrivateInput = bool(RESPECT_PRIVATE_INPUT, true)
+        val sharedInputState = enum(SHARED_INPUT_STATE, SharedInputState.GLOBAL)
+        val preferredVoiceInput = string(PREFERRED_VOICE_INPUT, "")
     }
 
     /**
@@ -619,67 +576,14 @@ class AppPrefs(
             const val CLIPBOARD_RETURN_AFTER_PASTE = "clipboard_return_after_paste"
             const val CLIPBOARD_MASK_SENSITIVE = "clipboard_mask_sensitive"
         }
-        val clipboardListening = switch(
-            R.string.clipboard_listening,
-            CLIPBOARD_LISTENING,
-            true,
-            icon = R.drawable.ic_sym_content_paste_24,
-            section = R.string.section_capture,
-        )
-        val clipboardMaskSensitive = switch(
-            R.string.clipboard_mask_sensitive,
-            CLIPBOARD_MASK_SENSITIVE,
-            true,
-            icon = R.drawable.ic_sym_visibility_off_24,
-            section = R.string.section_capture,
-        ) { clipboardListening.getValue() }
-        val clipboardLimit = int(
-            R.string.clipboard_limit,
-            CLIPBOARD_LIMIT,
-            10,
-            icon = R.drawable.ic_sym_numbers_24,
-            section = R.string.section_history,
-        ) { clipboardListening.getValue() }
-        val clipboardSuggestion = switch(
-            R.string.clipboard_suggestion,
-            CLIPBOARD_SUGGESTION,
-            true,
-            icon = R.drawable.ic_sym_lightbulb_24,
-            section = R.string.section_suggestions,
-        ) { clipboardListening.getValue() }
-        val clipboardSuggestionTimeout = int(
-            R.string.clipboard_suggestion_timeout,
-            CLIPBOARD_SUGGESTION_TIMEOUT,
-            20,
-            0,
-            100,
-            "s",
-            icon = R.drawable.ic_sym_timer_24,
-            section = R.string.section_suggestions,
-        ) { clipboardListening.getValue() && clipboardSuggestion.getValue() }
-        val clipboardReturnAfterPaste = switch(
-            R.string.clipboard_return_after_paste,
-            CLIPBOARD_RETURN_AFTER_PASTE,
-            true,
-            icon = R.drawable.ic_sym_keyboard_return_24,
-            section = R.string.section_suggestions,
-        ) { clipboardListening.getValue() }
-        val clipboardCompareRules = editText(
-            R.string.clipboard_compare_rules,
-            CLIPBOARD_COMPARE_RULES,
-            "",
-            R.string.a_regular_expression_per_line,
-            icon = R.drawable.ic_sym_rule_24,
-            section = R.string.section_rules,
-        ) { clipboardListening.getValue() }
-        val clipboardOutputRules = editText(
-            R.string.clipboard_output_rules,
-            CLIPBOARD_OUTPUT_RULES,
-            "",
-            R.string.a_regular_expression_per_line,
-            icon = R.drawable.ic_sym_output_24,
-            section = R.string.section_rules,
-        ) { clipboardListening.getValue() }
+        val clipboardListening = bool(CLIPBOARD_LISTENING, true)
+        val clipboardMaskSensitive = bool(CLIPBOARD_MASK_SENSITIVE, true)
+        val clipboardLimit = int(CLIPBOARD_LIMIT, 10)
+        val clipboardSuggestion = bool(CLIPBOARD_SUGGESTION, true)
+        val clipboardSuggestionTimeout = int(CLIPBOARD_SUGGESTION_TIMEOUT, 20)
+        val clipboardReturnAfterPaste = bool(CLIPBOARD_RETURN_AFTER_PASTE, true)
+        val clipboardCompareRules = string(CLIPBOARD_COMPARE_RULES, "")
+        val clipboardOutputRules = string(CLIPBOARD_OUTPUT_RULES, "")
     }
 
     class Advanced(

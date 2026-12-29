@@ -70,17 +70,6 @@ internal fun PreferenceDialog(
             )
         }
 
-        is PreferenceDelegateUi.EditText -> TextValueDialog(
-            title = stringResource(ui.title),
-            initial = ui.delegate.getValue(),
-            message = ui.message?.let { stringResource(it) },
-            onConfirm = {
-                ui.setValue(it)
-                onDismiss()
-            },
-            onDismiss = onDismiss,
-        )
-
         is PreferenceDelegateUi.EditTextInt -> IntValueDialog(
             title = stringResource(ui.title),
             initial = ui.delegate.getValue(),

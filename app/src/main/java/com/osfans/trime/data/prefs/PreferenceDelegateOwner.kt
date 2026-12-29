@@ -134,12 +134,8 @@ abstract class PreferenceDelegateOwner(
     }
 
     protected inline fun <reified T> enum(
-        @StringRes title: Int,
         key: String,
         defaultValue: T,
-        @DrawableRes icon: Int? = null,
-        @StringRes section: Int? = null,
-        noinline enableUiOn: (() -> Boolean)? = null,
     ): PreferenceDelegate.SerializableDelegate<T> where T : Enum<T>, T : PreferenceDelegateEnum {
         val serializer =
             object : PreferenceDelegate.Serializer<T> {
@@ -147,25 +143,31 @@ abstract class PreferenceDelegateOwner(
 
                 override fun deserialize(raw: String) = enumValueOf<T>(raw.uppercase())
             }
-        val entryValues = enumValues<T>().toList()
-        val entryLabels = entryValues.map { it.stringRes }
-        return list(title, key, defaultValue, serializer, entryValues, entryLabels, icon, section, enableUiOn)
+        return PreferenceDelegate.SerializableDelegate(sharedPreferences, key, defaultValue, serializer).apply { register() }
     }
 
-    protected fun editText(
-        @StringRes
-        title: Int,
+    protected inline fun <reified T> enum(
+        @StringRes title: Int,
         key: String,
-        defaultValue: String,
-        @StringRes
-        message: Int? = null,
+        defaultValue: T,
         @DrawableRes icon: Int? = null,
         @StringRes section: Int? = null,
-        enableUiOn: (() -> Boolean)? = null,
-    ): PreferenceDelegate<String> {
-        val pref = PreferenceDelegate(sharedPreferences, key, defaultValue)
-        val ui = PreferenceDelegateUi.EditText(title, key, pref, message, icon, section, enableUiOn)
-        pref.register()
+        noinline enableUiOn: (() -> Boolean)? = null,
+    ): PreferenceDelegate.SerializableDelegate<T> where T : Enum<T>, T : PreferenceDelegateEnum {
+        val pref = enum(key, defaultValue)
+        val entryValues = enumValues<T>().toList()
+        val entryLabels = entryValues.map { it.stringRes }
+        val ui =
+            PreferenceDelegateUi.StringList(
+                title,
+                key,
+                pref,
+                entryValues,
+                entryLabels,
+                icon,
+                section,
+                enableUiOn,
+            )
         ui.registerUi()
         return pref
     }

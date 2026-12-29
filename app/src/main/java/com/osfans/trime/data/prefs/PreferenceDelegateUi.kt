@@ -67,18 +67,6 @@ sealed class PreferenceDelegateUi<T : Any>(
         fun setValue(value: String) = delegate.setValue(value)
     }
 
-    class EditText(
-        @StringRes val title: Int,
-        key: String,
-        delegate: PreferenceDelegate<String>,
-        @StringRes val message: Int? = null,
-        @DrawableRes icon: Int? = null,
-        @StringRes section: Int? = null,
-        enableUiOn: (() -> Boolean)? = null,
-    ) : PreferenceDelegateUi<String>(key, delegate, icon, section, enableUiOn) {
-        fun setValue(value: String) = delegate.setValue(value)
-    }
-
     class EditTextInt(
         @StringRes val title: Int,
         key: String,

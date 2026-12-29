@@ -165,7 +165,6 @@ private fun PreferenceRow(
 
         is PreferenceDelegateUi.StringList<*>,
         is PreferenceDelegateUi.UniversalStringList,
-        is PreferenceDelegateUi.EditText,
         is PreferenceDelegateUi.EditTextInt,
         is PreferenceDelegateUi.SeekBarInt,
         -> {
@@ -206,7 +205,6 @@ private fun PreferenceDelegateUi<*>.titleRes(): Int = when (this) {
     is PreferenceDelegateUi.Switch -> title
     is PreferenceDelegateUi.StringList<*> -> title
     is PreferenceDelegateUi.UniversalStringList -> title
-    is PreferenceDelegateUi.EditText -> title
     is PreferenceDelegateUi.EditTextInt -> title
     is PreferenceDelegateUi.SeekBarInt -> title
 }
@@ -229,8 +227,6 @@ private fun PreferenceDelegateUi<*>.summary(
         val index = values.indexOf(delegate.getValue())
         entryLabels(context).getOrNull(index)?.toString()
     }
-
-    is PreferenceDelegateUi.EditText -> delegate.getValue()
 
     is PreferenceDelegateUi.EditTextInt -> "${delegate.getValue()} $unit".trim()
 
