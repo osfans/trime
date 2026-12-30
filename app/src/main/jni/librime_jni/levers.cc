@@ -4,24 +4,32 @@
 
 #include <rime_levers_api.h>
 
+#include <string>
+#include <string_view>
+#include <vector>
+
 #include "jni-utils.h"
 #include "objconv.h"
 
 static RimeLeversApi* rime_get_levers_api() {
-  return (RimeLeversApi*)rime_get_api()->find_module("levers")->get_api();
+  return reinterpret_cast<RimeLeversApi*>(
+      rime_get_api()->find_module("levers")->get_api());
 }
 
 class SwitcherSettings {
  public:
   SwitcherSettings()
       : levers(rime_get_levers_api()),
-        switcher(rime_get_levers_api()->switcher_settings_init()) {
-    levers->load_settings((RimeCustomSettings*)switcher);
+        switcher(levers->switcher_settings_init()) {
+    levers->load_settings(reinterpret_cast<RimeCustomSettings*>(switcher));
   }
   ~SwitcherSettings() {
-    if (switcher)
-      levers->custom_settings_destroy((RimeCustomSettings*)switcher);
+    levers->custom_settings_destroy(
+        reinterpret_cast<RimeCustomSettings*>(switcher));
   }
+
+  SwitcherSettings(const SwitcherSettings&) = delete;
+  SwitcherSettings& operator=(const SwitcherSettings&) = delete;
 
   std::vector<SchemaItem> availableSchemas() {
     std::vector<SchemaItem> result;
@@ -30,7 +38,7 @@ class SwitcherSettings {
       result = SchemaItem::fromCList(list);
       levers->schema_list_destroy(&list);
     }
-    return std::move(result);
+    return result;
   }
 
   std::vector<SchemaItem> selectedSchemas() {
@@ -40,22 +48,22 @@ class SwitcherSettings {
       result = SchemaItem::fromCList(list);
       levers->schema_list_destroy(&list);
     }
-    return std::move(result);
+    return result;
   }
 
   bool selectSchemas(const std::vector<std::string>& schemas) {
-    auto length = schemas.size();
-    const char** input = new const char*[length];
-    int i = 0;
+    const auto length = schemas.size();
+    std::vector<const char*> input;
+    input.reserve(length);
     for (const auto& id : schemas) {
-      input[i++] = id.c_str();
+      input.push_back(id.c_str());
     }
     bool result =
-        levers->select_schemas(switcher, input, static_cast<int>(length));
+        levers->select_schemas(switcher, input.empty() ? nullptr : input.data(),
+                               static_cast<int>(length));
     if (result) {
-      levers->save_settings((RimeCustomSettings*)switcher);
+      levers->save_settings(reinterpret_cast<RimeCustomSettings*>(switcher));
     }
-    delete[] input;
     return result;
   }
 
@@ -97,58 +105,78 @@ class SwitcherSettings {
 extern "C" JNIEXPORT jobjectArray JNICALL
 Java_com_osfans_trime_core_Rime_getAvailableRimeSchemaList(JNIEnv* env,
                                                            jclass /* thiz */) {
+  TRIME_JNI_TRY
   SwitcherSettings switcher;
   return rimeSchemaListToJObjectArray(env, switcher.availableSchemas());
+  TRIME_JNI_CATCH_RETURN(env, nullptr)
 }
 
 extern "C" JNIEXPORT jobjectArray JNICALL
 Java_com_osfans_trime_core_Rime_getSelectedRimeSchemaList(JNIEnv* env,
                                                           jclass /* thiz */) {
+  TRIME_JNI_TRY
   SwitcherSettings switcher;
   return rimeSchemaListToJObjectArray(env, switcher.selectedSchemas());
+  TRIME_JNI_CATCH_RETURN(env, nullptr)
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_osfans_trime_core_Rime_selectRimeSchemas(JNIEnv* env,
                                                   jclass /* thiz */,
                                                   jobjectArray array) {
+  TRIME_JNI_TRY
   SwitcherSettings switcher;
   return switcher.selectSchemas(stringArrayToStringVector(env, array));
+  TRIME_JNI_CATCH_RETURN(env, JNI_FALSE)
 }
 
 extern "C" JNIEXPORT jobjectArray JNICALL
-Java_com_osfans_trime_data_userdict_UserDictManager_getUserDictList(
+Java_com_osfans_trime_data_userdict_UserDictManager_getUserDictListNative(
     JNIEnv* env, jclass clazz) {
+  TRIME_JNI_TRY
   SwitcherSettings switcher;
   return stringVectorToJStringArray(env, switcher.userDictList());
+  TRIME_JNI_CATCH_RETURN(env, nullptr)
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_osfans_trime_data_userdict_UserDictManager_backupUserDict(
+Java_com_osfans_trime_data_userdict_UserDictManager_backupUserDictNative(
     JNIEnv* env, jclass clazz, jstring dict_name) {
+  TRIME_JNI_TRY
   SwitcherSettings switcher;
-  return switcher.backupUserDict(*CString(env, dict_name));
+  std::string dictName = CString(env, dict_name);
+  return switcher.backupUserDict(dictName);
+  TRIME_JNI_CATCH_RETURN(env, JNI_FALSE)
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_osfans_trime_data_userdict_UserDictManager_restoreUserDict(
+Java_com_osfans_trime_data_userdict_UserDictManager_restoreUserDictNative(
     JNIEnv* env, jclass clazz, jstring snapshot_file) {
+  TRIME_JNI_TRY
   SwitcherSettings switcher;
-  return switcher.restoreUserDict(*CString(env, snapshot_file));
+  std::string snapshotFile = CString(env, snapshot_file);
+  return switcher.restoreUserDict(snapshotFile);
+  TRIME_JNI_CATCH_RETURN(env, JNI_FALSE)
 }
 
 extern "C" JNIEXPORT jint JNICALL
-Java_com_osfans_trime_data_userdict_UserDictManager_exportUserDict(
+Java_com_osfans_trime_data_userdict_UserDictManager_exportUserDictNative(
     JNIEnv* env, jclass clazz, jstring dict_name, jstring text_file) {
+  TRIME_JNI_TRY
   SwitcherSettings switcher;
-  return switcher.exportUserDict(*CString(env, dict_name),
-                                 *CString(env, text_file));
+  std::string dictName = CString(env, dict_name);
+  std::string textFile = CString(env, text_file);
+  return switcher.exportUserDict(dictName, textFile);
+  TRIME_JNI_CATCH_RETURN(env, -1)
 }
 
 extern "C" JNIEXPORT jint JNICALL
-Java_com_osfans_trime_data_userdict_UserDictManager_importUserDict(
+Java_com_osfans_trime_data_userdict_UserDictManager_importUserDictNative(
     JNIEnv* env, jclass clazz, jstring dict_name, jstring text_file) {
+  TRIME_JNI_TRY
   SwitcherSettings switcher;
-  return switcher.importUserDict(*CString(env, dict_name),
-                                 *CString(env, text_file));
+  std::string dictName = CString(env, dict_name);
+  std::string textFile = CString(env, text_file);
+  return switcher.importUserDict(dictName, textFile);
+  TRIME_JNI_CATCH_RETURN(env, -1)
 }

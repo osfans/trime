@@ -10,6 +10,7 @@ import com.charleskorn.kaml.YamlMap
 import com.charleskorn.kaml.YamlNode
 import com.osfans.trime.core.Rime
 import com.osfans.trime.core.data.DataManager
+import com.osfans.trime.util.isValidSimpleName
 import com.osfans.trime.util.mapping
 import com.osfans.trime.util.pairs
 import com.osfans.trime.util.yamlMapOf
@@ -92,7 +93,15 @@ object ThemeLoader {
      * [loadFromSource]). Never throws: returns [ThemeLoadResult.Success] or
      * [ThemeLoadResult.Failure] with a structured [ThemeLoadError].
      */
-    fun loadTheme(themeId: String): ThemeLoadResult = loadFromSource(themeId) ?: loadDeployedTheme(themeId)
+    fun loadTheme(themeId: String): ThemeLoadResult {
+        if (!isValidSimpleName(themeId)) {
+            return ThemeLoadResult.Failure(
+                themeId,
+                ThemeLoadError.InvalidStructure(themeId, "Invalid theme id"),
+            )
+        }
+        return loadFromSource(themeId) ?: loadDeployedTheme(themeId)
+    }
 
     /**
      * Reads [themeId] and its dependencies from source files, expands the
