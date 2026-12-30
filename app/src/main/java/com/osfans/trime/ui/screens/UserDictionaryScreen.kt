@@ -90,8 +90,10 @@ fun UserDictionaryScreen(
         try {
             if (merge) {
                 val result =
-                    StorageAccess.readFile(doc.uri) { ins ->
-                        UserDictManager.restoreUserDict(ins, doc.name)
+                    withContext(Dispatchers.IO) {
+                        StorageAccess.readFile(doc.uri) { ins ->
+                            UserDictManager.restoreUserDict(ins, doc.name)
+                        }
                     }
                 if (result.isSuccess) {
                     showSnackBar(resources.getString(R.string.restored_from_x, doc.name))
@@ -104,8 +106,10 @@ fun UserDictionaryScreen(
                 }
             } else {
                 val count =
-                    StorageAccess.readFile(doc.uri) { ins ->
-                        UserDictManager.importUserDict(ins, dictName, doc.name).getOrThrow()
+                    withContext(Dispatchers.IO) {
+                        StorageAccess.readFile(doc.uri) { ins ->
+                            UserDictManager.importUserDict(ins, dictName, doc.name).getOrThrow()
+                        }
                     }
                 showSnackBar(
                     resources.getQuantityString(

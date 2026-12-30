@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,6 +47,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -73,17 +75,12 @@ import com.osfans.trime.ui.main.MainActivity
 import com.osfans.trime.ui.theme.TrimeTheme
 import com.osfans.trime.ui.theme.applyPlatformTheme
 import com.osfans.trime.util.DeviceInfo
+import com.osfans.trime.util.LogEntry
 import com.osfans.trime.util.Logcat
+import com.osfans.trime.util.collectLogcatBatches
+import com.osfans.trime.util.estimatedLogDisplayWidth
 import com.osfans.trime.util.toast
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicLong
-
-private data class CrashLogLine(
-    val id: Long,
-    val text: String,
-)
 
 /**
  * Shows a crash report locally and lets the user submit it manually.
@@ -170,34 +167,32 @@ private fun CrashReportScreen(
     var comment by rememberSaveable(reportVersion) { mutableStateOf("") }
     val logcat = remember(reportVersion, crashedPid) { Logcat(crashedPid) }
     val nextLogLineId = remember(reportVersion) { AtomicLong(0L) }
-    val logLines = remember(reportVersion) { mutableStateListOf<CrashLogLine>() }
+    val logLines = remember(reportVersion) { mutableStateListOf<LogEntry>() }
     val logTextStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)
     val logTextMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    var maxLogLineWidth by remember(reportVersion, logTextStyle, logTextMeasurer, density) {
-        mutableStateOf(0.dp)
-    }
+    val maxLogLineWidth =
+        remember(reportVersion, logTextStyle, logTextMeasurer, density) {
+            mutableStateOf(0.dp)
+        }
 
     DisposableEffect(logcat) {
         onDispose { logcat.shutdownLogFlow() }
     }
     LaunchedEffect(logcat) {
-        // Subscribe before starting the logcat process so no early lines are dropped.
-        val collector = launch(start = CoroutineStart.UNDISPATCHED) {
-            logcat.logFlow.collect { line ->
-                val width =
+        logcat.collectLogcatBatches { batch ->
+            val width =
+                batch.maxByOrNull { it.estimatedLogDisplayWidth() }?.let { line ->
                     with(density) {
                         logTextMeasurer
                             .measure(line, style = logTextStyle, softWrap = false)
                             .size.width
                             .toDp()
                     }
-                logLines.add(CrashLogLine(nextLogLineId.getAndIncrement(), line))
-                if (width > maxLogLineWidth) maxLogLineWidth = width
-            }
+                } ?: 0.dp
+            logLines.addAll(batch.map { LogEntry(nextLogLineId.getAndIncrement(), it) })
+            if (width > maxLogLineWidth.value) maxLogLineWidth.value = width
         }
-        logcat.initLogFlow()
-        collector.join()
     }
 
     BackHandler(onBack = onBack)
@@ -235,140 +230,147 @@ private fun CrashReportScreen(
             )
         },
     ) { innerPadding ->
-        LazyColumn(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 16.dp),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                top = 16.dp,
-                bottom = 24.dp,
-            ),
+                .padding(innerPadding),
         ) {
-            item(key = "crash-message", contentType = "crash-message") {
-                Text(
-                    text = stringResource(R.string.app_crash_message),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-
-            item(key = "crash-comment", contentType = "crash-comment") {
-                SectionTitle(
-                    text = stringResource(R.string.crash_report_comment),
-                    modifier = Modifier.padding(top = 16.dp),
-                )
-                OutlinedTextField(
-                    value = comment,
-                    onValueChange = { comment = it },
-                    placeholder = { Text(stringResource(R.string.crash_report_comment_hint)) },
-                    minLines = 3,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp),
-                )
-            }
-
-            item(key = "crash-device-info", contentType = "crash-device-info") {
-                SectionTitle(
-                    text = stringResource(R.string.crash_report_device_info),
-                    modifier = Modifier.padding(top = 16.dp),
-                )
-                SelectionContainer {
+            val logViewportWidth = maxOf(maxWidth - 32.dp, 0.dp)
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp),
+                contentPadding = PaddingValues(
+                    top = 16.dp,
+                    bottom = 24.dp,
+                ),
+            ) {
+                item(key = "crash-message", contentType = "crash-message") {
                     Text(
-                        text = deviceInfo,
-                        fontFamily = FontFamily.Monospace,
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = stringResource(R.string.app_crash_message),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-            }
 
-            item(key = "crash-stack-trace", contentType = "crash-stack-trace") {
-                SectionTitle(
-                    text = stringResource(R.string.crash_report_stack_trace),
-                    modifier = Modifier.padding(top = 16.dp),
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                ) {
+                item(key = "crash-comment", contentType = "crash-comment") {
+                    SectionTitle(
+                        text = stringResource(R.string.crash_report_comment),
+                        modifier = Modifier.padding(top = 16.dp),
+                    )
+                    OutlinedTextField(
+                        value = comment,
+                        onValueChange = { comment = it },
+                        placeholder = { Text(stringResource(R.string.crash_report_comment_hint)) },
+                        minLines = 3,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp),
+                    )
+                }
+
+                item(key = "crash-device-info", contentType = "crash-device-info") {
+                    SectionTitle(
+                        text = stringResource(R.string.crash_report_device_info),
+                        modifier = Modifier.padding(top = 16.dp),
+                    )
                     SelectionContainer {
                         Text(
-                            text = stackTrace,
+                            text = deviceInfo,
                             fontFamily = FontFamily.Monospace,
                             style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 }
-            }
 
-            item(key = "crash-logcat-title", contentType = "crash-logcat-title") {
-                SectionTitle(
-                    text = stringResource(R.string.crash_report_logcat),
-                    modifier = Modifier.padding(top = 16.dp),
-                )
-            }
-            item(key = "crash-logcat", contentType = "crash-logcat") {
-                CrashLogcat(
-                    lines = logLines,
-                    textStyle = logTextStyle,
-                    maxLineWidth = maxLogLineWidth,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-            }
-
-            item(key = "crash-actions", contentType = "crash-actions") {
-                Text(
-                    text = stringResource(R.string.crash_report_github_notice),
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
-                )
-
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = { copyReport() },
-                        modifier = Modifier.fillMaxWidth(),
+                item(key = "crash-stack-trace", contentType = "crash-stack-trace") {
+                    SectionTitle(
+                        text = stringResource(R.string.crash_report_stack_trace),
+                        modifier = Modifier.padding(top = 16.dp),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
                     ) {
-                        Text(stringResource(R.string.crash_report_copy))
+                        SelectionContainer {
+                            Text(
+                                text = stackTrace,
+                                fontFamily = FontFamily.Monospace,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
                     }
-                    OutlinedButton(
-                        onClick = {
-                            val share =
-                                Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_TEXT, buildMarkdown())
+                }
+
+                item(key = "crash-logcat-title", contentType = "crash-logcat-title") {
+                    SectionTitle(
+                        text = stringResource(R.string.crash_report_logcat),
+                        modifier = Modifier.padding(top = 16.dp),
+                    )
+                }
+                item(key = "crash-logcat", contentType = "crash-logcat") {
+                    CrashLogcat(
+                        lines = logLines,
+                        textStyle = logTextStyle,
+                        maxLineWidth = maxLogLineWidth,
+                        viewportWidth = logViewportWidth,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+
+                item(key = "crash-actions", contentType = "crash-actions") {
+                    Text(
+                        text = stringResource(R.string.crash_report_github_notice),
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
+                    )
+
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = { copyReport() },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.crash_report_copy))
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                val share =
+                                    Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_TEXT, buildMarkdown())
+                                    }
+                                try {
+                                    context.startActivity(
+                                        Intent.createChooser(share, shareTitle),
+                                    )
+                                    CrashReport.clearPending(context)
+                                } catch (e: Exception) {
+                                    context.toast(e)
                                 }
-                            try {
-                                context.startActivity(
-                                    Intent.createChooser(share, shareTitle),
-                                )
-                                CrashReport.clearPending(context)
-                            } catch (e: Exception) {
-                                context.toast(e)
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(shareTitle)
-                    }
-                    Button(
-                        onClick = {
-                            copyReport()
-                            runCatching {
-                                context.startActivity(
-                                    Intent(Intent.ACTION_VIEW, CrashReport.GITHUB_ISSUE_URL.toUri()),
-                                )
-                            }.onFailure {
-                                context.toast(it)
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(stringResource(R.string.crash_report_open_issue))
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(shareTitle)
+                        }
+                        Button(
+                            onClick = {
+                                copyReport()
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(Intent.ACTION_VIEW, CrashReport.GITHUB_ISSUE_URL.toUri()),
+                                    )
+                                }.onFailure {
+                                    context.toast(it)
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.crash_report_open_issue))
+                        }
                     }
                 }
             }
@@ -390,43 +392,46 @@ private fun SectionTitle(
 
 @Composable
 private fun CrashLogcat(
-    lines: List<CrashLogLine>,
+    lines: List<LogEntry>,
     textStyle: TextStyle,
-    maxLineWidth: Dp,
+    maxLineWidth: State<Dp>,
+    viewportWidth: Dp,
     modifier: Modifier = Modifier,
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val minLogWidth = maxLineWidth + 8.dp
-    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        val contentWidth = maxOf(maxWidth, minLogWidth)
-        Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
-            LazyColumn(
-                modifier = Modifier
-                    .height(200.dp)
-                    .width(contentWidth),
-            ) {
-                items(
-                    items = lines,
-                    key = { entry -> entry.id },
-                    contentType = { "crash-log-line" },
-                ) { entry ->
-                    val line = entry.text
-                    val color =
-                        when (line.getOrNull(19)) {
-                            'V', 'D' -> colorScheme.onSurfaceVariant
-                            'I' -> colorScheme.primary
-                            'W' -> colorScheme.tertiary
-                            'E', 'F' -> colorScheme.error
-                            else -> colorScheme.onSurface
-                        }
-                    Text(
-                        text = line,
-                        color = color,
-                        style = textStyle,
-                        softWrap = false,
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                    )
-                }
+    val minLogWidth = maxLineWidth.value + 8.dp
+    val contentWidth = maxOf(viewportWidth, minLogWidth)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+    ) {
+        LazyColumn(
+            modifier = Modifier
+                .height(200.dp)
+                .width(contentWidth),
+        ) {
+            items(
+                items = lines,
+                key = { entry -> entry.id },
+                contentType = { "crash-log-line" },
+            ) { entry ->
+                val line = entry.text
+                val color =
+                    when (line.getOrNull(19)) {
+                        'V', 'D' -> colorScheme.onSurfaceVariant
+                        'I' -> colorScheme.primary
+                        'W' -> colorScheme.tertiary
+                        'E', 'F' -> colorScheme.error
+                        else -> colorScheme.onSurface
+                    }
+                Text(
+                    text = line,
+                    color = color,
+                    style = textStyle,
+                    softWrap = false,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
             }
         }
     }

@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -26,20 +28,21 @@ import com.osfans.trime.ui.preference.SwitchPreference
 import com.osfans.trime.ui.preference.TextFieldPreference
 import com.osfans.trime.ui.preference.rememberPreferenceState
 import com.osfans.trime.util.InputMethodUtils
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+private data class VoiceInput(
+    val value: String,
+    val label: String,
+)
 
 @Composable
 fun GeneralSettingsScreen(modifier: Modifier = Modifier) {
-    val context = LocalContext.current
     val prefs = remember { AppPrefs.defaultInstance().general }
     val inlinePreeditModes = remember { InlinePreeditMode.entries }
     val inlinePreeditLabels = inlinePreeditModes.map { stringResource(it.stringRes) }
     val sharedInputStates = remember { AppPrefs.General.SharedInputState.entries }
     val sharedInputLabels = sharedInputStates.map { stringResource(it.stringRes) }
-    val voiceInputs = remember { InputMethodUtils.voiceInputMethods() }
-    val voiceInputValues = remember(voiceInputs) { voiceInputs.map { it.first.packageName } }
-    val voiceInputLabels = remember(voiceInputs, context) {
-        voiceInputs.map { it.first.loadLabel(context.packageManager).toString() }
-    }
 
     PreferenceScreen {
         LazyColumn(
@@ -88,17 +91,34 @@ fun GeneralSettingsScreen(modifier: Modifier = Modifier) {
                 }
             }
             item(key = "general-voice", contentType = "settings-section") {
-                PreferenceSection(title = stringResource(R.string.section_voice_input)) {
-                    ListPreference(
-                        delegate = prefs.preferredVoiceInput,
-                        title = stringResource(R.string.preferred_voice_input),
-                        values = voiceInputValues,
-                        labels = voiceInputLabels,
-                        icon = R.drawable.ic_sym_mic_24,
+                VoiceInputSection(prefs)
+            }
+        }
+    }
+}
+
+@Composable
+private fun VoiceInputSection(prefs: AppPrefs.General) {
+    val context = LocalContext.current
+    val voiceInputs by produceState(initialValue = emptyList<VoiceInput>(), context) {
+        value =
+            withContext(Dispatchers.IO) {
+                InputMethodUtils.voiceInputMethods().map { (info, _) ->
+                    VoiceInput(
+                        value = info.packageName,
+                        label = info.loadLabel(context.packageManager).toString(),
                     )
                 }
             }
-        }
+    }
+    PreferenceSection(title = stringResource(R.string.section_voice_input)) {
+        ListPreference(
+            delegate = prefs.preferredVoiceInput,
+            title = stringResource(R.string.preferred_voice_input),
+            values = voiceInputs.map { it.value },
+            labels = voiceInputs.map { it.label },
+            icon = R.drawable.ic_sym_mic_24,
+        )
     }
 }
 

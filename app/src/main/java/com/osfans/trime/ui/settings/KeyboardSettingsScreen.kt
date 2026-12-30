@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -30,6 +31,8 @@ import com.osfans.trime.ui.preference.PreferenceSection
 import com.osfans.trime.ui.preference.SingleChoiceDialog
 import com.osfans.trime.ui.preference.SwitchPreference
 import com.osfans.trime.ui.preference.rememberPreferenceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun KeyboardSettingsScreen(modifier: Modifier = Modifier) {
@@ -229,18 +232,27 @@ private fun KeyboardSoundSection(
 
 @Composable
 private fun SoundEffectPickerDialog(onDismiss: () -> Unit) {
-    val effects = remember { SoundEffectManager.getAllSoundEffects().map { it.name } }
+    val effects by produceState<List<String>?>(initialValue = null) {
+        value =
+            withContext(Dispatchers.IO) {
+                runCatching { SoundEffectManager.getAllSoundEffects().map { it.name } }
+                    .getOrDefault(emptyList())
+            }
+    }
     val current = SoundEffectManager.activeSoundEffect?.name ?: ""
-    val currentIndex = effects.indexOf(current)
-
+    val loaded = effects
+    val options = loaded.orEmpty()
+    val currentIndex = options.indexOf(current)
     SingleChoiceDialog(
         title = stringResource(R.string.custom_sound_effect_name),
-        entries = effects,
-        selectedIndex = currentIndex,
-        emptyMessage = stringResource(R.string.no_effect_to_select),
+        entries = options,
+        selectedIndex = if (loaded != null) currentIndex else -1,
+        emptyMessage = stringResource(
+            if (loaded == null) R.string.loading else R.string.no_effect_to_select,
+        ),
         onSelect = { index ->
-            if (index != currentIndex) {
-                SoundEffectManager.switchEffect(effects[index])
+            if (loaded != null && index != currentIndex) {
+                SoundEffectManager.switchEffect(options[index])
             }
             onDismiss()
         },
