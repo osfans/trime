@@ -15,5 +15,5 @@ fun PreferenceScreen(content: @Composable () -> Unit) {
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         AppPrefs.defaultInstance().syncToDeviceEncryptedStorage()
     }
-    content()
+    PreferenceStateHost(content = content)
 }

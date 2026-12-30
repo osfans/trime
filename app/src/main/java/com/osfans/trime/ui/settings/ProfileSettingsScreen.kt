@@ -91,14 +91,6 @@ fun ProfileSettingsScreen(
     var loading by rememberSaveable { mutableStateOf<Int?>(null) }
     var pendingExternalSyncSetup by rememberSaveable { mutableStateOf(false) }
 
-    val storageMode by rememberPreferenceState(prefs.dataStorageMode)
-    val externalRimeDir by rememberPreferenceState(prefs.externalRimeTreeUri)
-    val backgroundSync by rememberPreferenceState(prefs.periodicBackgroundSync)
-    val syncInterval by rememberPreferenceState(prefs.periodicBackgroundSyncInterval)
-    val lastSyncTime by rememberPreferenceState(prefs.lastBackgroundSyncTime)
-    val lastSyncStatus by rememberPreferenceState(prefs.lastBackgroundSyncStatus)
-    val dataPathSummaryText = remember(externalRimeDir) { dataPathSummary(externalRimeDir) }
-
     val onSyncChange = remember(prefs, viewModel) {
         PreferenceDelegate.OnChangeListener<Any> { _, _ ->
             // MainActivity starts or cancels the work on pause according to the pref.
@@ -187,56 +179,19 @@ fun ProfileSettingsScreen(
             contentPadding = PaddingValues(bottom = 24.dp),
         ) {
             item(key = "profile-storage", contentType = "settings-section") {
-                PreferenceSection(title = stringResource(R.string.storage)) {
-                    Preference(
-                        title = stringResource(R.string.data_storage_mode),
-                        summary = stringResource(storageMode.stringRes),
-                        icon = R.drawable.ic_sym_storage_24,
-                        showChevron = false,
-                        onClick = { dialog = ProfileDialog.StorageMode },
-                    )
-                    PreferenceDivider()
-                    Preference(
-                        title = stringResource(R.string.user_data_dir),
-                        summary = dataPathSummaryText,
-                        icon = R.drawable.ic_sym_folder_open_24,
-                        showChevron = false,
-                        enabled = storageMode == DataStorageMode.EXTERNAL_SYNC,
-                        onClick = { dialog = ProfileDialog.ChangeDataPath },
-                    )
-                }
+                ProfileStorageSection(
+                    prefs = prefs,
+                    onStorageModeClick = { dialog = ProfileDialog.StorageMode },
+                    onChangeDataPathClick = { dialog = ProfileDialog.ChangeDataPath },
+                )
             }
             item(key = "profile-sync", contentType = "settings-section") {
-                PreferenceSection(title = stringResource(R.string.synchronization)) {
-                    Preference(
-                        title = stringResource(R.string.sync_user_data_immediately),
-                        icon = R.drawable.ic_sym_sync_24,
-                        showChevron = false,
-                        onClick = ::syncUserDataNow,
-                    )
-                    PreferenceDivider()
-                    SwitchPreference(
-                        title = stringResource(R.string.periodic_background_sync),
-                        summary = backgroundSyncSummary(
-                            resources = resources,
-                            enabled = backgroundSync,
-                            lastSyncTime = lastSyncTime,
-                            lastSyncStatus = lastSyncStatus,
-                        ),
-                        icon = R.drawable.ic_sym_schedule_24,
-                        checked = backgroundSync,
-                        onCheckedChange = { prefs.periodicBackgroundSync.setValue(it) },
-                    )
-                    PreferenceDivider()
-                    Preference(
-                        title = stringResource(R.string.periodic_background_sync_interval),
-                        summary = syncInterval.toString(),
-                        icon = R.drawable.ic_sym_timer_24,
-                        showChevron = false,
-                        enabled = backgroundSync,
-                        onClick = { dialog = ProfileDialog.SyncInterval },
-                    )
-                }
+                ProfileSyncSection(
+                    prefs = prefs,
+                    resources = resources,
+                    onSyncNow = ::syncUserDataNow,
+                    onSyncIntervalClick = { dialog = ProfileDialog.SyncInterval },
+                )
             }
             item(key = "profile-maintenance", contentType = "settings-section") {
                 PreferenceSection(title = stringResource(R.string.maintenance)) {
@@ -274,6 +229,7 @@ fun ProfileSettingsScreen(
     when (val current = dialog) {
         ProfileDialog.StorageMode -> {
             val modes = DataStorageMode.entries
+            val storageMode = prefs.dataStorageMode.getValue()
             SingleChoiceDialog(
                 title = stringResource(R.string.data_storage_mode),
                 entries = modes.map { stringResource(it.stringRes) },
@@ -357,7 +313,7 @@ fun ProfileSettingsScreen(
         )
 
         ProfileDialog.SyncInterval -> SyncIntervalDialog(
-            initial = syncInterval,
+            initial = prefs.periodicBackgroundSyncInterval.getValue(),
             onConfirm = { interval ->
                 prefs.periodicBackgroundSyncInterval.setValue(interval)
                 dialog = null
@@ -390,6 +346,77 @@ fun ProfileSettingsScreen(
         )
 
         null -> Unit
+    }
+}
+
+@Composable
+private fun ProfileStorageSection(
+    prefs: AppPrefs.Profile,
+    onStorageModeClick: () -> Unit,
+    onChangeDataPathClick: () -> Unit,
+) {
+    val storageMode by rememberPreferenceState(prefs.dataStorageMode)
+    val externalRimeDir by rememberPreferenceState(prefs.externalRimeTreeUri)
+    val dataPathSummaryText = remember(externalRimeDir) { dataPathSummary(externalRimeDir) }
+    PreferenceSection(title = stringResource(R.string.storage)) {
+        Preference(
+            title = stringResource(R.string.data_storage_mode),
+            summary = stringResource(storageMode.stringRes),
+            icon = R.drawable.ic_sym_storage_24,
+            showChevron = false,
+            onClick = onStorageModeClick,
+        )
+        PreferenceDivider()
+        Preference(
+            title = stringResource(R.string.user_data_dir),
+            summary = dataPathSummaryText,
+            icon = R.drawable.ic_sym_folder_open_24,
+            showChevron = false,
+            enabled = storageMode == DataStorageMode.EXTERNAL_SYNC,
+            onClick = onChangeDataPathClick,
+        )
+    }
+}
+
+@Composable
+private fun ProfileSyncSection(
+    prefs: AppPrefs.Profile,
+    resources: Resources,
+    onSyncNow: () -> Unit,
+    onSyncIntervalClick: () -> Unit,
+) {
+    val backgroundSync by rememberPreferenceState(prefs.periodicBackgroundSync)
+    val syncInterval by rememberPreferenceState(prefs.periodicBackgroundSyncInterval)
+    val lastSyncTime by rememberPreferenceState(prefs.lastBackgroundSyncTime)
+    val lastSyncStatus by rememberPreferenceState(prefs.lastBackgroundSyncStatus)
+    PreferenceSection(title = stringResource(R.string.synchronization)) {
+        Preference(
+            title = stringResource(R.string.sync_user_data_immediately),
+            icon = R.drawable.ic_sym_sync_24,
+            showChevron = false,
+            onClick = onSyncNow,
+        )
+        PreferenceDivider()
+        SwitchPreference(
+            delegate = prefs.periodicBackgroundSync,
+            title = stringResource(R.string.periodic_background_sync),
+            summary = backgroundSyncSummary(
+                resources = resources,
+                enabled = backgroundSync,
+                lastSyncTime = lastSyncTime,
+                lastSyncStatus = lastSyncStatus,
+            ),
+            icon = R.drawable.ic_sym_schedule_24,
+        )
+        PreferenceDivider()
+        Preference(
+            title = stringResource(R.string.periodic_background_sync_interval),
+            summary = syncInterval.toString(),
+            icon = R.drawable.ic_sym_timer_24,
+            showChevron = false,
+            enabled = backgroundSync,
+            onClick = onSyncIntervalClick,
+        )
     }
 }
 

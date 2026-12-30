@@ -9,12 +9,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -37,11 +37,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun KeyboardSettingsScreen(modifier: Modifier = Modifier) {
     val prefs = remember { AppPrefs.defaultInstance().keyboard }
-    val horizontalCandidateMode = rememberPreferenceState(prefs.horizontalCandidateMode).value
-    val soundOnKeyPress = rememberPreferenceState(prefs.soundOnKeyPress).value
-    val useCustomSoundEffect = rememberPreferenceState(prefs.useCustomSoundEffect).value
-    val vibrateOnKeyPress = rememberPreferenceState(prefs.vibrateOnKeyPress).value
-    var showSoundPicker by rememberSaveable { mutableStateOf(false) }
+    val showSoundPicker = rememberSaveable { mutableStateOf(false) }
 
     PreferenceScreen {
         LazyColumn(
@@ -49,10 +45,7 @@ fun KeyboardSettingsScreen(modifier: Modifier = Modifier) {
             contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
         ) {
             item(key = "keyboard-layout", contentType = "settings-section") {
-                KeyboardLayoutSection(
-                    prefs = prefs,
-                    horizontalCandidateMode = horizontalCandidateMode,
-                )
+                KeyboardLayoutSection(prefs)
             }
             item(key = "keyboard-indicators", contentType = "settings-section") {
                 KeyboardIndicatorsSection(prefs)
@@ -66,16 +59,11 @@ fun KeyboardSettingsScreen(modifier: Modifier = Modifier) {
             item(key = "keyboard-sound", contentType = "settings-section") {
                 KeyboardSoundSection(
                     prefs = prefs,
-                    soundOnKeyPress = soundOnKeyPress,
-                    useCustomSoundEffect = useCustomSoundEffect,
-                    onPickSound = { showSoundPicker = true },
+                    onPickSound = { showSoundPicker.value = true },
                 )
             }
             item(key = "keyboard-vibration", contentType = "settings-section") {
-                KeyboardVibrationSection(
-                    prefs = prefs,
-                    vibrateOnKeyPress = vibrateOnKeyPress,
-                )
+                KeyboardVibrationSection(prefs)
             }
             item(key = "keyboard-speech", contentType = "settings-section") {
                 KeyboardSpeechSection(prefs)
@@ -83,16 +71,19 @@ fun KeyboardSettingsScreen(modifier: Modifier = Modifier) {
         }
     }
 
-    if (showSoundPicker) {
-        SoundEffectPickerDialog(onDismiss = { showSoundPicker = false })
+    SoundEffectPickerHost(showSoundPicker)
+}
+
+@Composable
+private fun SoundEffectPickerHost(showPicker: MutableState<Boolean>) {
+    if (showPicker.value) {
+        SoundEffectPickerDialog(onDismiss = { showPicker.value = false })
     }
 }
 
 @Composable
-private fun KeyboardLayoutSection(
-    prefs: AppPrefs.Keyboard,
-    horizontalCandidateMode: CompactCandidateMode,
-) {
+private fun KeyboardLayoutSection(prefs: AppPrefs.Keyboard) {
+    val horizontalCandidateMode by rememberPreferenceState(prefs.horizontalCandidateMode)
     val landscapeModes = remember { AppPrefs.Keyboard.LandscapeMode.entries }
     val landscapeLabels = landscapeModes.map { stringResource(it.stringRes) }
     val candidateModes = remember { CompactCandidateMode.entries }
@@ -191,10 +182,10 @@ private fun KeyboardIndicatorsSection(prefs: AppPrefs.Keyboard) {
 @Composable
 private fun KeyboardSoundSection(
     prefs: AppPrefs.Keyboard,
-    soundOnKeyPress: Boolean,
-    useCustomSoundEffect: Boolean,
     onPickSound: () -> Unit,
 ) {
+    val soundOnKeyPress by rememberPreferenceState(prefs.soundOnKeyPress)
+    val useCustomSoundEffect by rememberPreferenceState(prefs.useCustomSoundEffect)
     PreferenceSection(title = stringResource(R.string.section_sound)) {
         SwitchPreference(
             delegate = prefs.soundOnKeyPress,
@@ -261,10 +252,8 @@ private fun SoundEffectPickerDialog(onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun KeyboardVibrationSection(
-    prefs: AppPrefs.Keyboard,
-    vibrateOnKeyPress: Boolean,
-) {
+private fun KeyboardVibrationSection(prefs: AppPrefs.Keyboard) {
+    val vibrateOnKeyPress by rememberPreferenceState(prefs.vibrateOnKeyPress)
     PreferenceSection(title = stringResource(R.string.section_vibration)) {
         SwitchPreference(
             delegate = prefs.vibrateOnKeyPress,
