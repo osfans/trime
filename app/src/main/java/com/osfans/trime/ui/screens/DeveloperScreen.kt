@@ -41,7 +41,7 @@ fun DeveloperScreen(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
     ) {
-        item {
+        item(key = "developer-tools", contentType = "settings-section") {
             PreferenceSection(title = stringResource(R.string.section_tools)) {
                 Preference(
                     title = stringResource(R.string.test_input),

@@ -46,7 +46,7 @@ fun GeneralSettingsScreen(modifier: Modifier = Modifier) {
             modifier = modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
         ) {
-            item {
+            item(key = "general-typing", contentType = "settings-section") {
                 PreferenceSection(title = stringResource(R.string.section_typing)) {
                     ListPreference(
                         delegate = prefs.inlinePreeditMode,
@@ -76,7 +76,7 @@ fun GeneralSettingsScreen(modifier: Modifier = Modifier) {
                     )
                 }
             }
-            item {
+            item(key = "general-sharing", contentType = "settings-section") {
                 PreferenceSection(title = stringResource(R.string.section_sharing)) {
                     ListPreference(
                         delegate = prefs.sharedInputState,
@@ -87,7 +87,7 @@ fun GeneralSettingsScreen(modifier: Modifier = Modifier) {
                     )
                 }
             }
-            item {
+            item(key = "general-voice", contentType = "settings-section") {
                 PreferenceSection(title = stringResource(R.string.section_voice_input)) {
                     ListPreference(
                         delegate = prefs.preferredVoiceInput,
@@ -115,7 +115,7 @@ fun ClipboardSettingsScreen(modifier: Modifier = Modifier) {
             modifier = modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
         ) {
-            item {
+            item(key = "clipboard-capture", contentType = "settings-section") {
                 PreferenceSection(title = stringResource(R.string.section_capture)) {
                     SwitchPreference(
                         delegate = prefs.clipboardListening,
@@ -131,7 +131,7 @@ fun ClipboardSettingsScreen(modifier: Modifier = Modifier) {
                     )
                 }
             }
-            item {
+            item(key = "clipboard-history", contentType = "settings-section") {
                 PreferenceSection(title = stringResource(R.string.section_history)) {
                     IntPreference(
                         delegate = prefs.clipboardLimit,
@@ -141,7 +141,7 @@ fun ClipboardSettingsScreen(modifier: Modifier = Modifier) {
                     )
                 }
             }
-            item {
+            item(key = "clipboard-suggestions", contentType = "settings-section") {
                 PreferenceSection(title = stringResource(R.string.section_suggestions)) {
                     SwitchPreference(
                         delegate = prefs.clipboardSuggestion,
@@ -168,7 +168,7 @@ fun ClipboardSettingsScreen(modifier: Modifier = Modifier) {
                     )
                 }
             }
-            item {
+            item(key = "clipboard-rules", contentType = "settings-section") {
                 PreferenceSection(title = stringResource(R.string.section_rules)) {
                     TextFieldPreference(
                         delegate = prefs.clipboardCompareRules,

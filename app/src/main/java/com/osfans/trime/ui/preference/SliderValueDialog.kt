@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSliderState
@@ -43,23 +44,21 @@ internal fun SliderValueDialog(
         steps = sliderSteps,
         trackRange = min.toFloat()..max.toFloat(),
     )
-    val snapped = (min + (((sliderState.value - min) / safeStep).roundToInt() * safeStep)).coerceIn(min, max)
-    val text =
-        if (defaultLabel != null && snapped == (if (useMinAsDefault) min else defaultValue)) {
-            defaultLabel
-        } else {
-            "$snapped $unit".trim()
-        }
 
     PreferenceAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
             Column {
-                Text(
-                    text = text,
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(vertical = 8.dp),
+                SliderValueText(
+                    sliderState = sliderState,
+                    min = min,
+                    max = max,
+                    step = safeStep,
+                    unit = unit,
+                    defaultValue = defaultValue,
+                    defaultLabel = defaultLabel,
+                    useMinAsDefault = useMinAsDefault,
                 )
                 Slider(
                     state = sliderState,
@@ -68,7 +67,11 @@ internal fun SliderValueDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(snapped) }) {
+            TextButton(
+                onClick = {
+                    onConfirm(snapValue(sliderState.value, min, max, safeStep))
+                },
+            ) {
                 Text(stringResource(R.string.ok))
             }
         },
@@ -84,3 +87,35 @@ internal fun SliderValueDialog(
         },
     )
 }
+
+@Composable
+private fun SliderValueText(
+    sliderState: SliderState,
+    min: Int,
+    max: Int,
+    step: Int,
+    unit: String,
+    defaultValue: Int,
+    defaultLabel: String?,
+    useMinAsDefault: Boolean,
+) {
+    val snapped = snapValue(sliderState.value, min, max, step)
+    val text =
+        if (defaultLabel != null && snapped == (if (useMinAsDefault) min else defaultValue)) {
+            defaultLabel
+        } else {
+            "$snapped $unit".trim()
+        }
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.padding(vertical = 8.dp),
+    )
+}
+
+private fun snapValue(
+    value: Float,
+    min: Int,
+    max: Int,
+    step: Int,
+): Int = (min + (((value - min) / step).roundToInt() * step)).coerceIn(min, max)

@@ -38,7 +38,7 @@ fun CandidatesSettingsScreen(modifier: Modifier = Modifier) {
             modifier = modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
         ) {
-            item {
+            item(key = "candidates-display", contentType = "settings-section") {
                 PreferenceSection(title = stringResource(R.string.section_display)) {
                     ListPreference(
                         delegate = prefs.mode,
@@ -57,7 +57,7 @@ fun CandidatesSettingsScreen(modifier: Modifier = Modifier) {
                     )
                 }
             }
-            item {
+            item(key = "candidates-position", contentType = "settings-section") {
                 PreferenceSection(title = stringResource(R.string.section_position)) {
                     ListPreference(
                         delegate = prefs.position,

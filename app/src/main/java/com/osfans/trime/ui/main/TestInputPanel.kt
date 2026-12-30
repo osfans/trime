@@ -29,6 +29,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -91,6 +93,9 @@ fun TestInputPanel(
     val textFieldState = rememberSaveable(stateSaver = TextFieldState.Saver) {
         mutableStateOf(TextFieldState())
     }.value
+    val hasText by remember(textFieldState) {
+        derivedStateOf { textFieldState.text.isNotEmpty() }
+    }
 
     fun dismiss() {
         keyboardController?.hide()
@@ -177,7 +182,7 @@ fun TestInputPanel(
                     .padding(top = 10.dp)
                     .focusRequester(focusRequester)
             val trailingIcon: (@Composable () -> Unit)? =
-                if (textFieldState.text.isNotEmpty()) {
+                if (hasText) {
                     {
                         IconButton(onClick = { textFieldState.clearText() }) {
                             Icon(

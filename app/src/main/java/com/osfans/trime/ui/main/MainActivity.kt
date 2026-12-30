@@ -44,7 +44,8 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -253,7 +254,7 @@ private fun MainAppContent(
     onMinimize: () -> Unit,
 ) {
     val navController = rememberNavController()
-    LaunchedEffect(navController) {
+    SideEffect(navController) {
         navController.enableOnBackPressed(true)
         onNavControllerReady(navController)
     }
@@ -450,24 +451,42 @@ private fun MainAppContent(
             }
         }
         if (testInputOpen) {
-            val sheetState =
-                rememberBottomSheetState(
-                    initialValue = SheetValue.Hidden,
-                    enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-                )
-            ModalBottomSheet(
-                onDismissRequest = { testInputOpen = false },
-                sheetState = sheetState,
-            ) {
-                TestInputPanel(
-                    selectedOption = testInputOption,
-                    onSelectOption = { testInputOption = it },
-                    onDismiss = { testInputOpen = false },
-                    sheetSettled = sheetState.currentValue == SheetValue.Expanded &&
-                        !sheetState.isAnimationRunning,
-                )
-            }
+            TestInputSheet(
+                selectedOption = testInputOption,
+                onSelectOption = { testInputOption = it },
+                onDismiss = { testInputOpen = false },
+            )
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TestInputSheet(
+    selectedOption: Int,
+    onSelectOption: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val sheetState =
+        rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        )
+    val sheetSettled by remember(sheetState) {
+        derivedStateOf {
+            sheetState.currentValue == SheetValue.Expanded && !sheetState.isAnimationRunning
+        }
+    }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+    ) {
+        TestInputPanel(
+            selectedOption = selectedOption,
+            onSelectOption = onSelectOption,
+            onDismiss = onDismiss,
+            sheetSettled = sheetSettled,
+        )
     }
 }
 

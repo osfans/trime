@@ -72,7 +72,7 @@ fun ThemeSettingsScreen(
             modifier = modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
         ) {
-            item {
+            item(key = "theme-appearance", contentType = "settings-section") {
                 PreferenceSection(title = stringResource(R.string.section_appearance)) {
                     Preference(
                         title = stringResource(R.string.selected_theme),
@@ -106,7 +106,7 @@ fun ThemeSettingsScreen(
                     )
                 }
             }
-            item {
+            item(key = "theme-diagnostics", contentType = "settings-section") {
                 PreferenceSection(title = stringResource(R.string.section_diagnostics)) {
                     Preference(
                         title = stringResource(R.string.theme_diagnostics),

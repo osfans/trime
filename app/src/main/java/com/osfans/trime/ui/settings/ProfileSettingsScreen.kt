@@ -186,7 +186,7 @@ fun ProfileSettingsScreen(
             modifier = modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 24.dp),
         ) {
-            item {
+            item(key = "profile-storage", contentType = "settings-section") {
                 PreferenceSection(title = stringResource(R.string.storage)) {
                     Preference(
                         title = stringResource(R.string.data_storage_mode),
@@ -206,7 +206,7 @@ fun ProfileSettingsScreen(
                     )
                 }
             }
-            item {
+            item(key = "profile-sync", contentType = "settings-section") {
                 PreferenceSection(title = stringResource(R.string.synchronization)) {
                     Preference(
                         title = stringResource(R.string.sync_user_data_immediately),
@@ -238,7 +238,7 @@ fun ProfileSettingsScreen(
                     )
                 }
             }
-            item {
+            item(key = "profile-maintenance", contentType = "settings-section") {
                 PreferenceSection(title = stringResource(R.string.maintenance)) {
                     Preference(
                         title = stringResource(R.string.browse_app_data_dir),

@@ -61,7 +61,7 @@ fun AdvancedSettingsScreen(modifier: Modifier = Modifier) {
             modifier = modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
         ) {
-            item {
+            item(key = "advanced-appearance", contentType = "settings-section") {
                 PreferenceSection(title = stringResource(R.string.section_appearance)) {
                     ListPreference(
                         delegate = advanced.uiMode,
@@ -79,7 +79,7 @@ fun AdvancedSettingsScreen(modifier: Modifier = Modifier) {
                     )
                 }
             }
-            item {
+            item(key = "advanced-system", contentType = "settings-section") {
                 PreferenceSection(title = stringResource(R.string.section_system)) {
                     SwitchPreference(
                         delegate = advanced.showAppIcon,
