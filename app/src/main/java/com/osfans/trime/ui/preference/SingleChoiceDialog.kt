@@ -5,14 +5,13 @@
 
 package com.osfans.trime.ui.preference
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -37,15 +36,19 @@ fun SingleChoiceDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            Column(
-                modifier = Modifier
-                    .heightIn(max = 420.dp)
-                    .verticalScroll(rememberScrollState()),
+            LazyColumn(
+                modifier = Modifier.heightIn(max = 420.dp),
             ) {
                 if (entries.isEmpty()) {
-                    Text(emptyMessage)
+                    item(key = "single-choice-empty", contentType = "single-choice-empty") {
+                        Text(emptyMessage)
+                    }
                 }
-                entries.forEachIndexed { index, entry ->
+                itemsIndexed(
+                    items = entries,
+                    key = { index, entry -> "$entry#$index" },
+                    contentType = { _, _ -> "single-choice-option" },
+                ) { index, entry ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

@@ -6,7 +6,6 @@
 package com.osfans.trime.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,11 +15,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FloatingActionButton
@@ -63,6 +60,8 @@ import com.osfans.trime.ui.main.MainViewModel
 import kotlinx.coroutines.launch
 import timber.log.Timber
 
+private fun Set<String>.toggle(id: String): Set<String> = if (id in this) this - id else this + id
+
 @Composable
 fun SchemaListScreen(
     viewModel: MainViewModel,
@@ -73,7 +72,7 @@ fun SchemaListScreen(
     val cardCorner = MaterialTheme.shapes.large.topStart
     val snackbarHostState = remember { SnackbarHostState() }
     val entries = remember { mutableStateListOf<SchemaItem>() }
-    val selectedIds = remember { mutableStateListOf<String>() }
+    var selectedIds by remember { mutableStateOf(emptySet<String>()) }
     var available by remember { mutableStateOf<List<SchemaItem>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var dirty by remember { mutableStateOf(false) }
@@ -111,18 +110,19 @@ fun SchemaListScreen(
     }
 
     fun deleteSelected() {
-        if (!multiSelect || selectedIds.isEmpty()) {
+        val ids = selectedIds
+        if (!multiSelect || ids.isEmpty()) {
             multiSelect = false
-            selectedIds.clear()
+            selectedIds = emptySet()
             return
         }
         val removed =
             entries.withIndex()
-                .filter { it.value.id in selectedIds }
+                .filter { it.value.id in ids }
                 .map { it.index to it.value }
-        entries.removeAll { it.id in selectedIds }
+        entries.removeAll { it.id in ids }
         multiSelect = false
-        selectedIds.clear()
+        selectedIds = emptySet()
         if (removed.isEmpty()) return
         dirty = true
         val items = removed.map { it.second }
@@ -152,7 +152,7 @@ fun SchemaListScreen(
             viewModel.disableToolbarDeleteButton()
             if (entries.isNotEmpty()) {
                 viewModel.enableToolbarEditButton {
-                    selectedIds.clear()
+                    selectedIds = emptySet()
                     multiSelect = true
                 }
             } else {
@@ -168,7 +168,7 @@ fun SchemaListScreen(
         }
         if (multiSelect) {
             multiSelect = false
-            selectedIds.clear()
+            selectedIds = emptySet()
         }
     }
 
@@ -185,7 +185,7 @@ fun SchemaListScreen(
 
     BackHandler(enabled = multiSelect) {
         multiSelect = false
-        selectedIds.clear()
+        selectedIds = emptySet()
     }
 
     Scaffold(
@@ -215,66 +215,30 @@ fun SchemaListScreen(
                 modifier = Modifier.fillMaxSize().padding(padding),
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
             ) {
-                itemsIndexed(entries, key = { _, item -> item.id }) { index, item ->
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        shape = RoundedCornerShape(
-                            topStart = if (index == 0) cardCorner else CornerSize(0.dp),
-                            topEnd = if (index == 0) cardCorner else CornerSize(0.dp),
-                            bottomStart = if (index == entries.lastIndex) cardCorner else CornerSize(0.dp),
-                            bottomEnd = if (index == entries.lastIndex) cardCorner else CornerSize(0.dp),
-                        ),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column {
-                            val checked = item.id in selectedIds
-                            ListItem(
-                                leadingContent =
-                                if (multiSelect) {
-                                    {
-                                        Checkbox(
-                                            checked = checked,
-                                            onCheckedChange = null,
-                                        )
-                                    }
-                                } else {
-                                    null
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .toggleable(
-                                        value = checked,
-                                        enabled = multiSelect,
-                                        role = Role.Checkbox,
-                                        onValueChange = { isChecked ->
-                                            if (isChecked) {
-                                                if (item.id !in selectedIds) selectedIds.add(item.id)
-                                            } else {
-                                                selectedIds.remove(item.id)
-                                            }
-                                        },
-                                    ),
-                                colors = ListItemDefaults.colors(
-                                    containerColor = Color.Transparent,
-                                ),
-                            ) {
-                                Text(item.name)
-                            }
-                            if (index != entries.lastIndex) {
-                                HorizontalDivider(
-                                    modifier = Modifier.padding(start = 56.dp, end = 16.dp),
-                                    color = MaterialTheme.colorScheme.outlineVariant,
-                                )
-                            }
-                        }
-                    }
+                itemsIndexed(
+                    items = entries,
+                    key = { _, item -> item.id },
+                    contentType = { _, _ -> "schema-item" },
+                ) { index, item ->
+                    SchemaListItem(
+                        item = item,
+                        isFirst = index == 0,
+                        isLast = index == entries.lastIndex,
+                        multiSelect = multiSelect,
+                        cardCorner = cardCorner,
+                        isSelected = { item.id in selectedIds },
+                        onCheckedChange = { isChecked ->
+                            selectedIds = if (isChecked) selectedIds + item.id else selectedIds - item.id
+                        },
+                    )
                 }
             }
         }
     }
 
     if (showAddDialog) {
-        val source = available.filter { candidate -> entries.none { it.id == candidate.id } }
+        val entryIds = entries.mapTo(HashSet()) { it.id }
+        val source = available.filter { candidate -> candidate.id !in entryIds }
         AddSchemataDialog(
             entries = source,
             onConfirm = { selected ->
@@ -305,49 +269,95 @@ fun SchemaListScreen(
 }
 
 @Composable
+private fun SchemaListItem(
+    item: SchemaItem,
+    isFirst: Boolean,
+    isLast: Boolean,
+    multiSelect: Boolean,
+    cardCorner: CornerSize,
+    isSelected: () -> Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    val checked = isSelected()
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape =
+        RoundedCornerShape(
+            topStart = if (isFirst) cardCorner else CornerSize(0.dp),
+            topEnd = if (isFirst) cardCorner else CornerSize(0.dp),
+            bottomStart = if (isLast) cardCorner else CornerSize(0.dp),
+            bottomEnd = if (isLast) cardCorner else CornerSize(0.dp),
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column {
+            ListItem(
+                leadingContent =
+                if (multiSelect) {
+                    {
+                        Checkbox(
+                            checked = checked,
+                            onCheckedChange = null,
+                        )
+                    }
+                } else {
+                    null
+                },
+                modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .toggleable(
+                        value = checked,
+                        enabled = multiSelect,
+                        role = Role.Checkbox,
+                        onValueChange = onCheckedChange,
+                    ),
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            ) {
+                Text(item.name)
+            }
+            if (!isLast) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = 56.dp, end = 16.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun AddSchemataDialog(
     entries: List<SchemaItem>,
     onConfirm: (List<SchemaItem>) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val entryKey = entries.joinToString(",") { it.id }
-    var checked by remember(entryKey) { mutableStateOf(BooleanArray(entries.size)) }
+    val schemaIdsKey = entries.joinToString(",") { it.id }
+    var selectedIds by remember(schemaIdsKey) { mutableStateOf(emptySet<String>()) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.enable_schemata)) },
         text = {
-            Column(
-                modifier = Modifier
-                    .heightIn(max = 420.dp)
-                    .verticalScroll(rememberScrollState()),
+            LazyColumn(
+                modifier = Modifier.heightIn(max = 420.dp),
             ) {
-                entries.forEachIndexed { index, schema ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                checked = checked.copyOf().also { it[index] = !it[index] }
-                            }
-                            .padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(
-                            checked = checked[index],
-                            onCheckedChange = null,
-                        )
-                        Text(
-                            text = schema.name,
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.padding(start = 12.dp),
-                        )
-                    }
+                itemsIndexed(
+                    items = entries,
+                    key = { _, schema -> schema.id },
+                    contentType = { _, _ -> "schema-option" },
+                ) { _, schema ->
+                    AddSchemataRow(
+                        schema = schema,
+                        isSelected = { schema.id in selectedIds },
+                        onToggle = { selectedIds = selectedIds.toggle(schema.id) },
+                    )
                 }
             }
         },
         confirmButton = {
             TextButton(
                 onClick = {
-                    onConfirm(entries.filterIndexed { index, _ -> checked[index] })
+                    onConfirm(entries.filter { it.id in selectedIds })
                 },
             ) {
                 Text(stringResource(R.string.ok))
@@ -359,4 +369,35 @@ private fun AddSchemataDialog(
             }
         },
     )
+}
+
+@Composable
+private fun AddSchemataRow(
+    schema: SchemaItem,
+    isSelected: () -> Boolean,
+    onToggle: () -> Unit,
+) {
+    val checked = isSelected()
+    Row(
+        modifier =
+        Modifier
+            .fillMaxWidth()
+            .toggleable(
+                value = checked,
+                role = Role.Checkbox,
+                onValueChange = { onToggle() },
+            )
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(
+            checked = checked,
+            onCheckedChange = null,
+        )
+        Text(
+            text = schema.name,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(start = 12.dp),
+        )
+    }
 }

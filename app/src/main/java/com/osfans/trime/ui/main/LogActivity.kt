@@ -66,6 +66,12 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicLong
+
+private data class LogLine(
+    val id: Long,
+    val text: String,
+)
 
 class LogActivity : ComponentActivity() {
     private val storageAccess = StorageAccess(this)
@@ -106,9 +112,10 @@ private fun LogScreen(
 ) {
     val context = LocalContext.current
     val logcat = remember(fromDeploy) { if (fromDeploy) null else Logcat() }
+    val nextLogLineId = remember(fromDeploy) { AtomicLong(0L) }
     val lines = remember(fromDeploy) {
-        mutableStateListOf<String>().apply {
-            if (fromDeploy) add(deployTrace)
+        mutableStateListOf<LogLine>().apply {
+            if (fromDeploy) add(LogLine(nextLogLineId.getAndIncrement(), deployTrace))
         }
     }
     val listState = rememberLazyListState()
@@ -120,7 +127,7 @@ private fun LogScreen(
         textMeasurer.measure(line, style = textStyle, softWrap = false).size.width.toDp()
     }
     var maxLineWidth by remember(fromDeploy, textStyle, textMeasurer, density) {
-        mutableStateOf(lines.maxOfOrNull { measureLineWidth(it) } ?: 0.dp)
+        mutableStateOf(lines.maxOfOrNull { measureLineWidth(it.text) } ?: 0.dp)
     }
     // Keep the horizontal scroll range stable while vertically scrolling past short lines.
     val minLogWidth = maxLineWidth + 24.dp
@@ -138,7 +145,7 @@ private fun LogScreen(
             launch(start = CoroutineStart.UNDISPATCHED) {
                 active.logFlow.collect { line ->
                     val width = measureLineWidth(line)
-                    lines.add(line)
+                    lines.add(LogLine(nextLogLineId.getAndIncrement(), line))
                     if (width > maxLineWidth) maxLineWidth = width
                 }
             }
@@ -148,7 +155,7 @@ private fun LogScreen(
 
     fun copyLog() {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("log", lines.joinToString("\n")))
+        clipboard.setPrimaryClip(ClipData.newPlainText("log", lines.joinToString("\n") { it.text }))
         if (clipboard.hasPrimaryClip()) {
             context.toast(R.string.copy_done)
         }
@@ -167,7 +174,7 @@ private fun LogScreen(
                         outs.bufferedWriter().use {
                             it.write(DeviceInfo.get(context))
                             it.newLine()
-                            it.write(lines.joinToString("\n"))
+                            it.write(lines.joinToString("\n") { entry -> entry.text })
                         }
                     }
                 }
@@ -254,7 +261,12 @@ private fun LogScreen(
                         .width(contentWidth),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                 ) {
-                    itemsIndexed(lines) { _, line ->
+                    itemsIndexed(
+                        items = lines,
+                        key = { _, entry -> entry.id },
+                        contentType = { _, _ -> "log-line" },
+                    ) { _, entry ->
+                        val line = entry.text
                         val color = when (line.getOrNull(19)) {
                             'V', 'D' -> colorScheme.onSurfaceVariant
                             'I' -> colorScheme.primary

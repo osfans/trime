@@ -260,6 +260,7 @@ private fun SetupScreen(
         ) {
             HorizontalPager(
                 state = pagerState,
+                key = { position -> SetupPage.entries[position].name },
                 userScrollEnabled = modeSetupDone,
                 modifier = Modifier
                     .fillMaxWidth()

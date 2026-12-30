@@ -77,7 +77,11 @@ fun MainScreen(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
     ) {
-        items(mainSections, key = { it.first }) { (sectionTitle, entries) ->
+        items(
+            items = mainSections,
+            key = { it.first },
+            contentType = { "main-section" },
+        ) { (sectionTitle, entries) ->
             PreferenceSection(title = stringResource(sectionTitle)) {
                 entries.forEachIndexed { index, entry ->
                     Preference(

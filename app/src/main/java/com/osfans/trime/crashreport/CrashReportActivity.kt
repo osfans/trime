@@ -78,6 +78,12 @@ import com.osfans.trime.util.toast
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicLong
+
+private data class CrashLogLine(
+    val id: Long,
+    val text: String,
+)
 
 /**
  * Shows a crash report locally and lets the user submit it manually.
@@ -163,7 +169,8 @@ private fun CrashReportScreen(
     val appName = stringResource(R.string.trime_app_name)
     var comment by rememberSaveable(reportVersion) { mutableStateOf("") }
     val logcat = remember(reportVersion, crashedPid) { Logcat(crashedPid) }
-    val logLines = remember(reportVersion) { mutableStateListOf<String>() }
+    val nextLogLineId = remember(reportVersion) { AtomicLong(0L) }
+    val logLines = remember(reportVersion) { mutableStateListOf<CrashLogLine>() }
     val logTextStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)
     val logTextMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -185,7 +192,7 @@ private fun CrashReportScreen(
                             .size.width
                             .toDp()
                     }
-                logLines.add(line)
+                logLines.add(CrashLogLine(nextLogLineId.getAndIncrement(), line))
                 if (width > maxLogLineWidth) maxLogLineWidth = width
             }
         }
@@ -199,7 +206,7 @@ private fun CrashReportScreen(
         comment = comment,
         appName = appName,
         deviceInfo = deviceInfo,
-        logcat = logLines.joinToString("\n"),
+        logcat = logLines.joinToString("\n") { it.text },
         stackTrace = stackTrace,
     )
 
@@ -238,7 +245,7 @@ private fun CrashReportScreen(
                 bottom = 24.dp,
             ),
         ) {
-            item {
+            item(key = "crash-message", contentType = "crash-message") {
                 Text(
                     text = stringResource(R.string.app_crash_message),
                     style = MaterialTheme.typography.titleMedium,
@@ -248,7 +255,7 @@ private fun CrashReportScreen(
                 )
             }
 
-            item {
+            item(key = "crash-comment", contentType = "crash-comment") {
                 SectionTitle(
                     text = stringResource(R.string.crash_report_comment),
                     modifier = Modifier.padding(top = 16.dp),
@@ -264,7 +271,7 @@ private fun CrashReportScreen(
                 )
             }
 
-            item {
+            item(key = "crash-device-info", contentType = "crash-device-info") {
                 SectionTitle(
                     text = stringResource(R.string.crash_report_device_info),
                     modifier = Modifier.padding(top = 16.dp),
@@ -279,7 +286,7 @@ private fun CrashReportScreen(
                 }
             }
 
-            item {
+            item(key = "crash-stack-trace", contentType = "crash-stack-trace") {
                 SectionTitle(
                     text = stringResource(R.string.crash_report_stack_trace),
                     modifier = Modifier.padding(top = 16.dp),
@@ -299,13 +306,13 @@ private fun CrashReportScreen(
                 }
             }
 
-            item {
+            item(key = "crash-logcat-title", contentType = "crash-logcat-title") {
                 SectionTitle(
                     text = stringResource(R.string.crash_report_logcat),
                     modifier = Modifier.padding(top = 16.dp),
                 )
             }
-            item {
+            item(key = "crash-logcat", contentType = "crash-logcat") {
                 CrashLogcat(
                     lines = logLines,
                     textStyle = logTextStyle,
@@ -314,7 +321,7 @@ private fun CrashReportScreen(
                 )
             }
 
-            item {
+            item(key = "crash-actions", contentType = "crash-actions") {
                 Text(
                     text = stringResource(R.string.crash_report_github_notice),
                     fontWeight = FontWeight.Bold,
@@ -383,11 +390,12 @@ private fun SectionTitle(
 
 @Composable
 private fun CrashLogcat(
-    lines: List<String>,
+    lines: List<CrashLogLine>,
     textStyle: TextStyle,
     maxLineWidth: Dp,
     modifier: Modifier = Modifier,
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     val minLogWidth = maxLineWidth + 8.dp
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val contentWidth = maxOf(maxWidth, minLogWidth)
@@ -397,8 +405,12 @@ private fun CrashLogcat(
                     .height(200.dp)
                     .width(contentWidth),
             ) {
-                items(lines) { line ->
-                    val colorScheme = MaterialTheme.colorScheme
+                items(
+                    items = lines,
+                    key = { entry -> entry.id },
+                    contentType = { "crash-log-line" },
+                ) { entry ->
+                    val line = entry.text
                     val color =
                         when (line.getOrNull(19)) {
                             'V', 'D' -> colorScheme.onSurfaceVariant

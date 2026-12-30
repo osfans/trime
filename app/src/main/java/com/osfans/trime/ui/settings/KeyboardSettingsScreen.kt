@@ -45,22 +45,22 @@ fun KeyboardSettingsScreen(modifier: Modifier = Modifier) {
             modifier = modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
         ) {
-            item {
+            item(key = "keyboard-layout", contentType = "settings-section") {
                 KeyboardLayoutSection(
                     prefs = prefs,
                     horizontalCandidateMode = horizontalCandidateMode,
                 )
             }
-            item {
+            item(key = "keyboard-indicators", contentType = "settings-section") {
                 KeyboardIndicatorsSection(prefs)
             }
-            item {
+            item(key = "keyboard-gestures", contentType = "settings-section") {
                 KeyboardGesturesSection(prefs)
             }
-            item {
+            item(key = "keyboard-key-hooks", contentType = "settings-section") {
                 KeyboardKeyHooksSection(prefs)
             }
-            item {
+            item(key = "keyboard-sound", contentType = "settings-section") {
                 KeyboardSoundSection(
                     prefs = prefs,
                     soundOnKeyPress = soundOnKeyPress,
@@ -68,13 +68,13 @@ fun KeyboardSettingsScreen(modifier: Modifier = Modifier) {
                     onPickSound = { showSoundPicker = true },
                 )
             }
-            item {
+            item(key = "keyboard-vibration", contentType = "settings-section") {
                 KeyboardVibrationSection(
                     prefs = prefs,
                     vibrateOnKeyPress = vibrateOnKeyPress,
                 )
             }
-            item {
+            item(key = "keyboard-speech", contentType = "settings-section") {
                 KeyboardSpeechSection(prefs)
             }
         }

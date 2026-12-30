@@ -148,7 +148,11 @@ fun UserDictionaryScreen(
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
         ) {
-            itemsIndexed(entries, key = { _, dictName -> dictName }) { index, dictName ->
+            itemsIndexed(
+                items = entries,
+                key = { _, dictName -> dictName },
+                contentType = { _, _ -> "user-dict-item" },
+            ) { index, dictName ->
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     shape = RoundedCornerShape(
@@ -170,83 +174,85 @@ fun UserDictionaryScreen(
                                             contentDescription = stringResource(R.string.more_options),
                                         )
                                     }
-                                    DropdownMenu(
-                                        expanded = menuExpanded,
-                                        onDismissRequest = { menuExpanded = false },
-                                    ) {
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.backup)) },
-                                            onClick = {
-                                                menuExpanded = false
-                                                scope.launch {
-                                                    val success =
-                                                        withContext(Dispatchers.IO) {
-                                                            UserDictManager.backupUserDict(dictName)
-                                                        }
-                                                    if (success) {
-                                                        showSnackBar(
-                                                            resources.getString(
-                                                                R.string.backed_up_x_to_sync_dir,
-                                                                dictName,
-                                                            ),
-                                                        )
-                                                    }
-                                                }
-                                            },
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.import_)) },
-                                            onClick = {
-                                                menuExpanded = false
-                                                scope.launch {
-                                                    val picked =
-                                                        storageAccess.pickFile(
-                                                            mimeTypes = arrayOf("text/plain"),
-                                                        ) ?: return@launch
-                                                    importFromDoc(
-                                                        picked,
-                                                        dictName = dictName,
-                                                        merge = false,
-                                                    )
-                                                }
-                                            },
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.export)) },
-                                            onClick = {
-                                                menuExpanded = false
-                                                scope.launch {
-                                                    try {
-                                                        val doc =
-                                                            storageAccess.createFile(
-                                                                filename = "$dictName.txt",
-                                                                mimeType = "text/plain",
-                                                            ) ?: return@launch
-                                                        val count =
+                                    if (menuExpanded) {
+                                        DropdownMenu(
+                                            expanded = true,
+                                            onDismissRequest = { menuExpanded = false },
+                                        ) {
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.backup)) },
+                                                onClick = {
+                                                    menuExpanded = false
+                                                    scope.launch {
+                                                        val success =
                                                             withContext(Dispatchers.IO) {
-                                                                StorageAccess.writeFile(doc.uri) { outs ->
-                                                                    outs.buffered().use { stream ->
-                                                                        UserDictManager.exportUserDict(
-                                                                            stream,
-                                                                            dictName,
-                                                                            doc.name,
-                                                                        )
-                                                                    }
-                                                                }
-                                                            }.getOrThrow()
-                                                        showSnackBar(
-                                                            resources.getQuantityString(
-                                                                R.plurals.exported_n_entries,
-                                                                count,
-                                                                count,
-                                                            ),
-                                                        )
-                                                    } catch (e: Throwable) {
-                                                        context.toast(e)
+                                                                UserDictManager.backupUserDict(dictName)
+                                                            }
+                                                        if (success) {
+                                                            showSnackBar(
+                                                                resources.getString(
+                                                                    R.string.backed_up_x_to_sync_dir,
+                                                                    dictName,
+                                                                ),
+                                                            )
+                                                        }
                                                     }
-                                                }
-                                            },
-                                        )
+                                                },
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.import_)) },
+                                                onClick = {
+                                                    menuExpanded = false
+                                                    scope.launch {
+                                                        val picked =
+                                                            storageAccess.pickFile(
+                                                                mimeTypes = arrayOf("text/plain"),
+                                                            ) ?: return@launch
+                                                        importFromDoc(
+                                                            picked,
+                                                            dictName = dictName,
+                                                            merge = false,
+                                                        )
+                                                    }
+                                                },
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.export)) },
+                                                onClick = {
+                                                    menuExpanded = false
+                                                    scope.launch {
+                                                        try {
+                                                            val doc =
+                                                                storageAccess.createFile(
+                                                                    filename = "$dictName.txt",
+                                                                    mimeType = "text/plain",
+                                                                ) ?: return@launch
+                                                            val count =
+                                                                withContext(Dispatchers.IO) {
+                                                                    StorageAccess.writeFile(doc.uri) { outs ->
+                                                                        outs.buffered().use { stream ->
+                                                                            UserDictManager.exportUserDict(
+                                                                                stream,
+                                                                                dictName,
+                                                                                doc.name,
+                                                                            )
+                                                                        }
+                                                                    }
+                                                                }.getOrThrow()
+                                                            showSnackBar(
+                                                                resources.getQuantityString(
+                                                                    R.plurals.exported_n_entries,
+                                                                    count,
+                                                                    count,
+                                                                ),
+                                                            )
+                                                        } catch (e: Throwable) {
+                                                            context.toast(e)
+                                                        }
+                                                    }
+                                                },
+                                            )
+                                        }
                                     }
                                 }
                             },

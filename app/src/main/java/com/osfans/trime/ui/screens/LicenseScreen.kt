@@ -98,6 +98,7 @@ fun LicenseScreen(modifier: Modifier = Modifier) {
         items(
             items = loaded,
             key = { "${it.uniqueId}:${it.artifactVersion}" },
+            contentType = { "license-row" },
         ) { entry ->
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
