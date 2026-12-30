@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,7 +62,7 @@ fun ThemeSettingsScreen(
     val navbarOptions = remember { ThemePrefs.NavbarBackground.entries }
     val navbarLabels = navbarOptions.map { stringResource(it.stringRes) }
     val scope = rememberCoroutineScope()
-    var picker by remember { mutableStateOf<ThemePickerMode?>(null) }
+    val picker = remember { mutableStateOf<ThemePickerMode?>(null) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         ThemeManager.syncToDeviceEncryptedStorage()
@@ -79,7 +80,7 @@ fun ThemeSettingsScreen(
                         summary = stringResource(R.string.selected_theme_summary),
                         icon = R.drawable.ic_sym_palette_24,
                         showChevron = false,
-                        onClick = { picker = ThemePickerMode.Theme },
+                        onClick = { picker.value = ThemePickerMode.Theme },
                     )
                     PreferenceDivider()
                     Preference(
@@ -87,7 +88,7 @@ fun ThemeSettingsScreen(
                         summary = stringResource(R.string.normal_mode_color_summary),
                         icon = R.drawable.ic_sym_invert_colors_24,
                         showChevron = false,
-                        onClick = { picker = ThemePickerMode.Color },
+                        onClick = { picker.value = ThemePickerMode.Color },
                     )
                     PreferenceDivider()
                     ListPreference(
@@ -119,14 +120,22 @@ fun ThemeSettingsScreen(
         }
     }
 
-    when (picker) {
+    ThemePickerHost(picker = picker, scope = scope)
+}
+
+@Composable
+private fun ThemePickerHost(
+    picker: MutableState<ThemePickerMode?>,
+    scope: CoroutineScope,
+) {
+    when (picker.value) {
         ThemePickerMode.Theme -> ThemePickerDialog(
             scope = scope,
-            onDismiss = { picker = null },
+            onDismiss = { picker.value = null },
         )
 
         ThemePickerMode.Color -> ColorSchemePickerDialog(
-            onDismiss = { picker = null },
+            onDismiss = { picker.value = null },
         )
 
         null -> Unit
