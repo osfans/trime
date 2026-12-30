@@ -4,8 +4,12 @@
 
 #include <rime_api.h>
 
+#include <cstring>
 #include <memory>
+#include <stdexcept>
 #include <string>
+#include <string_view>
+#include <tuple>
 #include <vector>
 
 #include "frontend.h"
@@ -14,6 +18,10 @@
 #include "session.h"
 
 #define MAX_BUFFER_LENGTH 2048
+
+namespace {
+constexpr int kMaxCandidateQueryLimit = 256;
+}  // namespace
 
 extern void rime_require_module_lua();
 extern void rime_require_module_octagram();
@@ -38,7 +46,6 @@ class Rime {
 
   void startup(bool fullCheck,
                const RimeNotificationHandler& notificationHandler) {
-    if (!rime) return;
     const char* userDir = getenv("RIME_USER_DATA_DIR");
     const char* sharedDir = getenv("RIME_SHARED_DATA_DIR");
     const char* versionName = getenv("RIME_DISTRIBUTION_VERSION");
@@ -139,7 +146,7 @@ class Rime {
       result = SchemaItem::fromCList(list);
       rime->free_schema_list(&list);
     }
-    return std::move(result);
+    return result;
   }
 
   bool selectSchema(std::string_view schemaId) {
@@ -179,7 +186,7 @@ class Rime {
 
   std::vector<CandidateProto> getCandidates(int startIndex, int limit) {
     std::vector<CandidateProto> result;
-    result.reserve(limit);
+    result.reserve(static_cast<size_t>(limit));
     RimeCandidateListIterator iter{};
     if (rime->candidate_list_from_index(session(), &iter, startIndex)) {
       int count = 0;
@@ -190,14 +197,14 @@ class Rime {
       }
       rime->candidate_list_end(&iter);
     }
-    return std::move(result);
+    return result;
   }
 
   std::tuple<int, int, std::vector<CandidateProto>> getBulkCandidates() {
     constexpr int limit = 16;
     auto list = getCandidates(0, limit);
     // use -1 to indicate it's not sure how many candidates now
-    auto size = list.size() < limit ? list.size() : -1;
+    auto size = list.size() < limit ? static_cast<int>(list.size()) : -1;
     auto highlighted = rime_get_highlighted_candidate_index(session());
     return std::make_tuple(size, highlighted, std::move(list));
   }
@@ -243,49 +250,76 @@ class Rime {
   }
 };
 
-GlobalRefSingleton* GlobalRef;
+GlobalRefSingleton* GlobalRef = nullptr;
 
 JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* jvm, void* reserved) {
-  GlobalRef = new GlobalRefSingleton(jvm);
-  declare_librime_module_dependencies();
-  return JNI_VERSION_1_6;
+  JEnv env(jvm);
+  if (!env) return JNI_ERR;
+  try {
+    GlobalRef = new GlobalRefSingleton(jvm, env);
+    declare_librime_module_dependencies();
+    return JNI_VERSION_1_6;
+  } catch (...) {
+    if (env->ExceptionCheck()) {
+      env->ExceptionDescribe();
+      env->ExceptionClear();
+    }
+    return JNI_ERR;
+  }
 }
 
 extern "C" JNIEXPORT void JNICALL Java_com_osfans_trime_core_Rime_startupRime(
     JNIEnv* env, jclass clazz, jstring shared_dir, jstring user_dir,
     jstring version_name, jboolean full_check) {
+  TRIME_JNI_TRY
+  auto notificationHandler = [](void* context_object, RimeSessionId session_id,
+                                const char* message_type,
+                                const char* message_value) {
+    JEnv env(GlobalRef->jvm);
+    if (!env) return;
+    try {
+      if (!message_type || !message_value) return;
+      if (!Rime::Instance().shouldForwardNotification(session_id)) return;
+      int type = 0;  // unknown
+      if (strcmp(message_type, "schema") == 0) {
+        type = 1;
+      } else if (strcmp(message_type, "option") == 0) {
+        type = 2;
+      } else if (strcmp(message_type, "deploy") == 0) {
+        type = 3;
+      }
+      JRef<jobjectArray> vararg(
+          env, checkJniObject(
+                   env, env->NewObjectArray(1, GlobalRef->Object, nullptr),
+                   "Failed to allocate notification parameters"));
+      JString value(env, message_value);
+      env->SetObjectArrayElement(vararg.get(), 0, *value);
+      env->CallStaticVoidMethod(GlobalRef->Rime, GlobalRef->HandleRimeMessage,
+                                type, vararg.get());
+      checkJniException(env, "handleRimeMessage failed");
+    } catch (...) {
+      if (env->ExceptionCheck()) {
+        env->ExceptionDescribe();
+        env->ExceptionClear();
+      }
+    }
+  };
+
   // for rime shared data dir
   setenv("RIME_SHARED_DATA_DIR", CString(env, shared_dir), 1);
   // for rime user data dir
   setenv("RIME_USER_DATA_DIR", CString(env, user_dir), 1);
   setenv("RIME_DISTRIBUTION_VERSION", CString(env, version_name), 1);
 
-  auto notificationHandler = [](void* context_object, RimeSessionId session_id,
-                                const char* message_type,
-                                const char* message_value) {
-    if (!Rime::Instance().shouldForwardNotification(session_id)) return;
-    auto env = GlobalRef->AttachEnv();
-    int type = 0;  // unknown
-    if (strcmp(message_type, "schema") == 0) {
-      type = 1;
-    } else if (strcmp(message_type, "option") == 0) {
-      type = 2;
-    } else if (strcmp(message_type, "deploy") == 0) {
-      type = 3;
-    }
-    auto vararg = JRef<jobjectArray>(
-        env, env->NewObjectArray(1, GlobalRef->Object, nullptr));
-    env->SetObjectArrayElement(vararg, 0, JString(env, message_value));
-    env->CallStaticVoidMethod(GlobalRef->Rime, GlobalRef->HandleRimeMessage,
-                              type, *vararg);
-  };
-
   Rime::Instance().startup(full_check, notificationHandler);
+  TRIME_JNI_CATCH(env)
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_osfans_trime_core_Rime_exitRime(JNIEnv* env, jclass /* thiz */) {
+  TRIME_JNI_TRY
   Rime::Instance().exit();
+  TRIME_JNI_CATCH(env)
 }
 
 // deployment
@@ -293,7 +327,11 @@ extern "C" JNIEXPORT jboolean JNICALL
 Java_com_osfans_trime_core_Rime_deployRimeSchemaFile(JNIEnv* env,
                                                      jclass /* thiz */,
                                                      jstring schema_file) {
-  return Rime::Instance().deploySchema(*CString(env, schema_file));
+  TRIME_JNI_TRY
+  std::string schemaFile = CString(env, schema_file);
+  requireSafeResourceId(schemaFile, "schema file id");
+  return Rime::Instance().deploySchema(schemaFile);
+  TRIME_JNI_CATCH_RETURN(env, JNI_FALSE)
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
@@ -301,14 +339,19 @@ Java_com_osfans_trime_core_Rime_deployRimeConfigFile(JNIEnv* env,
                                                      jclass /* thiz */,
                                                      jstring file_name,
                                                      jstring version_key) {
-  return Rime::Instance().deployConfigFile(*CString(env, file_name),
-                                           *CString(env, version_key));
+  TRIME_JNI_TRY
+  std::string fileName = CString(env, file_name);
+  std::string versionKey = CString(env, version_key);
+  return Rime::Instance().deployConfigFile(fileName, versionKey);
+  TRIME_JNI_CATCH_RETURN(env, JNI_FALSE)
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_osfans_trime_core_Rime_syncRimeUserData(JNIEnv* env,
                                                  jclass /* thiz */) {
+  TRIME_JNI_TRY
   return Rime::Instance().sync();
+  TRIME_JNI_CATCH_RETURN(env, JNI_FALSE)
 }
 
 // session pool
@@ -316,88 +359,123 @@ extern "C" JNIEXPORT jint JNICALL
 Java_com_osfans_trime_core_Rime_activateRimeSession(JNIEnv* env,
                                                     jclass /* thiz */,
                                                     jstring app) {
+  TRIME_JNI_TRY
   // null asks for the session shared by every app
-  return Rime::Instance().activateSession(app ? *CString(env, app) : "");
+  const std::string appId = app ? std::string(CString(env, app)) : "";
+  return Rime::Instance().activateSession(appId);
+  TRIME_JNI_CATCH_RETURN(env, -1)
 }
 
 extern "C" JNIEXPORT jint JNICALL
 Java_com_osfans_trime_core_Rime_rimeSessionCount(JNIEnv* env,
                                                  jclass /* thiz */) {
+  TRIME_JNI_TRY
   return static_cast<jint>(Rime::Instance().sessionCount());
+  TRIME_JNI_CATCH_RETURN(env, 0)
 }
 
 // input
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_osfans_trime_core_Rime_processRimeKey(JNIEnv* env, jclass /* thiz */,
                                                jint keycode, jint mask) {
+  TRIME_JNI_TRY
   return Rime::Instance().processKey(keycode, mask);
+  TRIME_JNI_CATCH_RETURN(env, JNI_FALSE)
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_osfans_trime_core_Rime_commitRimeComposition(JNIEnv* env,
                                                       jclass /* thiz */) {
+  TRIME_JNI_TRY
   return Rime::Instance().commitComposition();
+  TRIME_JNI_CATCH_RETURN(env, JNI_FALSE)
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_osfans_trime_core_Rime_clearRimeComposition(JNIEnv* env,
                                                      jclass /* thiz */) {
+  TRIME_JNI_TRY
   Rime::Instance().clearComposition();
+  TRIME_JNI_CATCH(env)
 }
 
 // output
 extern "C" JNIEXPORT jobject JNICALL
 Java_com_osfans_trime_core_Rime_getRimeCommit(JNIEnv* env, jclass /* thiz */) {
+  TRIME_JNI_TRY
   auto commit = Rime::Instance().commit();
   return rimeCommitToJObject(env, *commit);
+  TRIME_JNI_CATCH_RETURN(env, nullptr)
 }
 
 extern "C" JNIEXPORT jobject JNICALL
 Java_com_osfans_trime_core_Rime_getRimeContext(JNIEnv* env, jclass /* thiz */) {
+  TRIME_JNI_TRY
   auto context = Rime::Instance().context();
   return rimeContextToJObject(env, *context);
+  TRIME_JNI_CATCH_RETURN(env, nullptr)
 }
 
 extern "C" JNIEXPORT jobject JNICALL
 Java_com_osfans_trime_core_Rime_getRimeStatus(JNIEnv* env, jclass /* thiz */) {
+  TRIME_JNI_TRY
   auto status = Rime::Instance().status();
   return rimeStatusToJObject(env, *status);
+  TRIME_JNI_CATCH_RETURN(env, nullptr)
 }
 
 // runtime options
 extern "C" JNIEXPORT void JNICALL Java_com_osfans_trime_core_Rime_setRimeOption(
     JNIEnv* env, jclass /* thiz */, jstring option, jboolean value) {
-  Rime::Instance().setOption(*CString(env, option), value);
+  TRIME_JNI_TRY
+  std::string optionStr = CString(env, option);
+  Rime::Instance().setOption(optionStr, value);
+  TRIME_JNI_CATCH(env)
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_osfans_trime_core_Rime_getRimeOption(JNIEnv* env, jclass /* thiz */,
                                               jstring option) {
-  return Rime::Instance().getOption(*CString(env, option));
+  TRIME_JNI_TRY
+  std::string optionStr = CString(env, option);
+  return Rime::Instance().getOption(optionStr);
+  TRIME_JNI_CATCH_RETURN(env, JNI_FALSE)
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_osfans_trime_core_Rime_setRimeProperty(JNIEnv* env, jclass /* thiz */,
                                                 jstring name, jstring value) {
-  Rime::Instance().setProperty(CString(env, name), CString(env, value));
+  TRIME_JNI_TRY
+  std::string nameStr = CString(env, name);
+  std::string valueStr = CString(env, value);
+  Rime::Instance().setProperty(nameStr, valueStr);
+  TRIME_JNI_CATCH(env)
 }
 
 extern "C" JNIEXPORT jobjectArray JNICALL
 Java_com_osfans_trime_core_Rime_getRimeSchemaList(JNIEnv* env,
                                                   jclass /* thiz */) {
+  TRIME_JNI_TRY
   return rimeSchemaListToJObjectArray(env, Rime::Instance().schemaList());
+  TRIME_JNI_CATCH_RETURN(env, nullptr)
 }
 
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_osfans_trime_core_Rime_getCurrentRimeSchema(JNIEnv* env,
                                                      jclass /* thiz */) {
-  return env->NewStringUTF(Rime::Instance().currentSchemaId().c_str());
+  TRIME_JNI_TRY
+  return newJavaString(env, Rime::Instance().currentSchemaId());
+  TRIME_JNI_CATCH_RETURN(env, nullptr)
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_osfans_trime_core_Rime_selectRimeSchema(JNIEnv* env, jclass /* thiz */,
                                                  jstring schema_id) {
-  return Rime::Instance().selectSchema(*CString(env, schema_id));
+  TRIME_JNI_TRY
+  std::string schemaId = CString(env, schema_id);
+  requireSafeResourceId(schemaId, "schema id");
+  return Rime::Instance().selectSchema(schemaId);
+  TRIME_JNI_CATCH_RETURN(env, JNI_FALSE)
 }
 
 // testing
@@ -405,25 +483,33 @@ extern "C" JNIEXPORT jboolean JNICALL
 Java_com_osfans_trime_core_Rime_simulateRimeKeySequence(JNIEnv* env,
                                                         jclass /* thiz */,
                                                         jstring key_sequence) {
+  TRIME_JNI_TRY
   return Rime::Instance().simulateKeySequence(CString(env, key_sequence));
+  TRIME_JNI_CATCH_RETURN(env, JNI_FALSE)
 }
 
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_osfans_trime_core_Rime_getRimeRawInput(JNIEnv* env,
                                                 jclass /* thiz */) {
-  return env->NewStringUTF(Rime::Instance().rawInput().data());
+  TRIME_JNI_TRY
+  return newJavaString(env, Rime::Instance().rawInput());
+  TRIME_JNI_CATCH_RETURN(env, nullptr)
 }
 
 extern "C" JNIEXPORT jint JNICALL
 Java_com_osfans_trime_core_Rime_getRimeCaretPos(JNIEnv* env,
                                                 jclass /* thiz */) {
+  TRIME_JNI_TRY
   return static_cast<jint>(Rime::Instance().caretPosition());
+  TRIME_JNI_CATCH_RETURN(env, 0)
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_osfans_trime_core_Rime_setRimeCaretPos(JNIEnv* env, jclass /* thiz */,
                                                 jint caret_pos) {
-  Rime::Instance().setCaretPosition(caret_pos);
+  TRIME_JNI_TRY
+  Rime::Instance().setCaretPosition(static_cast<size_t>(caret_pos));
+  TRIME_JNI_CATCH(env)
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
@@ -431,7 +517,9 @@ Java_com_osfans_trime_core_Rime_selectRimeCandidate(JNIEnv* env,
                                                     jclass /* thiz */,
                                                     jint index,
                                                     jboolean global) {
-  return Rime::Instance().selectCandidate(index, global);
+  TRIME_JNI_TRY
+  return Rime::Instance().selectCandidate(static_cast<size_t>(index), global);
+  TRIME_JNI_CATCH_RETURN(env, JNI_FALSE)
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
@@ -439,27 +527,37 @@ Java_com_osfans_trime_core_Rime_deleteRimeCandidate(JNIEnv* env,
                                                     jclass /* thiz */,
                                                     jint index,
                                                     jboolean global) {
-  return Rime::Instance().deleteCandidate(index, global);
+  TRIME_JNI_TRY
+  return Rime::Instance().deleteCandidate(static_cast<size_t>(index), global);
+  TRIME_JNI_CATCH_RETURN(env, JNI_FALSE)
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_osfans_trime_core_Rime_changeRimeCandidatePage(JNIEnv* env,
                                                         jclass clazz,
                                                         jboolean backward) {
+  TRIME_JNI_TRY
   return Rime::Instance().changePage(backward);
+  TRIME_JNI_CATCH_RETURN(env, JNI_FALSE)
 }
 
 extern "C" JNIEXPORT jobjectArray JNICALL
 Java_com_osfans_trime_core_Rime_getRimeCandidates(JNIEnv* env, jclass clazz,
                                                   jint start_index,
                                                   jint limit) {
+  TRIME_JNI_TRY
+  if (start_index < 0 || limit <= 0 || limit > kMaxCandidateQueryLimit) {
+    throw std::invalid_argument("Candidate range out of bounds");
+  }
   return rimeCandidateListToJObjectArray(
       env, Rime::Instance().getCandidates(start_index, limit));
+  TRIME_JNI_CATCH_RETURN(env, nullptr)
 }
 
 extern "C" JNIEXPORT jobject JNICALL
 Java_com_osfans_trime_core_Rime_getRimeResponse(JNIEnv* env, jclass clazz,
                                                 jboolean paging_mode) {
+  TRIME_JNI_TRY
   auto commit = Rime::Instance().commit();
   // the menu is only needed in paging mode, otherwise its candidates would be
   // duplicated by the bulk candidates query below
@@ -483,10 +581,14 @@ Java_com_osfans_trime_core_Rime_getRimeResponse(JNIEnv* env, jclass clazz,
     auto [size, highlighted, list] = Rime::Instance().getBulkCandidates();
     auto jList =
         JRef<jobjectArray>(env, rimeCandidateListToJObjectArray(env, list));
-    jCandidates =
+    jCandidates = checkJniObject(
+        env,
         env->NewObject(GlobalRef->CandidatesBulk, GlobalRef->CandidatesBulkInit,
-                       size, highlighted, *jList);
+                       size, highlighted, *jList),
+        "Failed to construct Candidates.Bulk");
   }
-  return rimeResponseToJObject(env, jCommit, jComposition, jCandidates,
-                               jStatus);
+  JRef<jobject> candidatesRef(env, jCandidates);
+  return rimeResponseToJObject(env, *jCommit, *jComposition,
+                               candidatesRef.get(), *jStatus);
+  TRIME_JNI_CATCH_RETURN(env, nullptr)
 }

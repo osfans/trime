@@ -6,124 +6,165 @@
 
 #include <rime_api.h>
 
+#include <stdexcept>
+#include <string>
+
 #include "helper-types.h"
 #include "jni-utils.h"
 
 inline jobject rimeSchemaListItemToJObject(JNIEnv* env,
                                            const SchemaItem& item) {
-  return env->NewObject(GlobalRef->SchemaListItem,
-                        GlobalRef->SchemaListItemInit,
-                        *JString(env, item.schemaId), *JString(env, item.name));
+  JString schemaId(env, item.schemaId);
+  JString name(env, item.name);
+  jobject result =
+      env->NewObject(GlobalRef->SchemaListItem, GlobalRef->SchemaListItemInit,
+                     *schemaId, *name);
+  return checkJniObject(env, result, "Failed to construct SchemaItem");
 }
 
 inline jobjectArray rimeSchemaListToJObjectArray(
     JNIEnv* env, const std::vector<SchemaItem>& list) {
-  jobjectArray array = env->NewObjectArray(static_cast<int>(list.size()),
-                                           GlobalRef->SchemaListItem, nullptr);
-  int i = 0;
+  jobjectArray array =
+      checkJniObject(env,
+                     env->NewObjectArray(static_cast<jsize>(list.size()),
+                                         GlobalRef->SchemaListItem, nullptr),
+                     "Failed to allocate schema array");
+  jsize i = 0;
   for (const auto& item : list) {
-    auto jItem = JRef(env, rimeSchemaListItemToJObject(env, item));
-    env->SetObjectArrayElement(array, i++, jItem);
+    JRef<jobject> jItem(env, rimeSchemaListItemToJObject(env, item));
+    env->SetObjectArrayElement(array, i++, jItem.get());
   }
   return array;
 }
 
 inline std::vector<std::string> stringArrayToStringVector(JNIEnv* env,
                                                           jobjectArray array) {
-  auto length = env->GetArrayLength(array);
+  if (!array) {
+    throw std::invalid_argument("String array must not be null");
+  }
+  const jsize length = env->GetArrayLength(array);
   std::vector<std::string> result;
-  result.reserve(length);
-  for (int i = 0; i < length; ++i) {
-    JRef<jstring> element(env, env->GetObjectArrayElement(array, i));
-    CString cstr(env, *element);
+  result.reserve(static_cast<size_t>(length));
+  for (jsize i = 0; i < length; ++i) {
+    JRef<jstring> jString(
+        env, static_cast<jstring>(env->GetObjectArrayElement(array, i)));
+    CString cstr(env, *jString);
     result.emplace_back(cstr);
   }
-  return std::move(result);
+  return result;
 }
 
 inline jobjectArray stringVectorToJStringArray(
     JNIEnv* env, const std::vector<std::string>& strings) {
-  jobjectArray array = env->NewObjectArray(static_cast<int>(strings.size()),
-                                           GlobalRef->String, nullptr);
-  int i = 0;
+  jobjectArray array =
+      checkJniObject(env,
+                     env->NewObjectArray(static_cast<jsize>(strings.size()),
+                                         GlobalRef->String, nullptr),
+                     "Failed to allocate string array");
+  jsize i = 0;
   for (const auto& s : strings) {
-    env->SetObjectArrayElement(array, i++, JString(env, s));
+    JString jString(env, s);
+    env->SetObjectArrayElement(array, i++, *jString);
   }
   return array;
 }
 
 inline jobject rimeCommitToJObject(JNIEnv* env, const CommitProto& commit) {
-  return env->NewObject(GlobalRef->CommitProto, GlobalRef->CommitProtoInit,
-                        commit.text ? *JString(env, *commit.text) : nullptr);
+  JRef<jstring> text(env,
+                     commit.text ? newJavaString(env, *commit.text) : nullptr);
+  jobject result =
+      env->NewObject(GlobalRef->CommitProto, GlobalRef->CommitProtoInit, *text);
+  return checkJniObject(env, result, "Failed to construct CommitProto");
 }
 
 inline jobject rimeCandidateToJObject(JNIEnv* env,
                                       const CandidateProto& candidate) {
-  return env->NewObject(
-      GlobalRef->CandidateProto, GlobalRef->CandidateProtoInit,
-      *JString(env, candidate.text), *JString(env, candidate.comment),
-      *JString(env, candidate.label));
+  JString text(env, candidate.text);
+  JString comment(env, candidate.comment);
+  JString label(env, candidate.label);
+  jobject result =
+      env->NewObject(GlobalRef->CandidateProto, GlobalRef->CandidateProtoInit,
+                     *text, *comment, *label);
+  return checkJniObject(env, result, "Failed to construct CandidateProto");
 }
 
 inline jobjectArray rimeCandidateListToJObjectArray(
     JNIEnv* env, const std::vector<CandidateProto>& list) {
-  jobjectArray array = env->NewObjectArray(static_cast<int>(list.size()),
-                                           GlobalRef->CandidateProto, nullptr);
-  int i = 0;
+  jobjectArray array =
+      checkJniObject(env,
+                     env->NewObjectArray(static_cast<jsize>(list.size()),
+                                         GlobalRef->CandidateProto, nullptr),
+                     "Failed to allocate candidate array");
+  jsize i = 0;
   for (const auto& candidate : list) {
-    auto obj = JRef(env, rimeCandidateToJObject(env, candidate));
-    env->SetObjectArrayElement(array, i++, obj);
+    JRef<jobject> obj(env, rimeCandidateToJObject(env, candidate));
+    env->SetObjectArrayElement(array, i++, obj.get());
   }
   return array;
 }
 
 inline jobject rimeCompositionToJObject(JNIEnv* env,
                                         const CompositionProto& composition) {
-  return env->NewObject(
+  JRef<jstring> preedit(env, composition.preedit
+                                 ? newJavaString(env, *composition.preedit)
+                                 : nullptr);
+  JRef<jstring> commitTextPreview(
+      env, composition.commitTextPreview
+               ? newJavaString(env, *composition.commitTextPreview)
+               : nullptr);
+  jobject result = env->NewObject(
       GlobalRef->CompositionProto, GlobalRef->CompositionProtoInit,
       composition.length, composition.cursorPos, composition.selStart,
-      composition.selEnd,
-      composition.preedit ? *JString(env, *composition.preedit) : nullptr,
-      composition.commitTextPreview
-          ? *JString(env, *composition.commitTextPreview)
-          : nullptr);
+      composition.selEnd, *preedit, *commitTextPreview);
+  return checkJniObject(env, result, "Failed to construct CompositionProto");
 }
 
 inline jobject rimeCandidatesPagedToJObject(JNIEnv* env, const MenuProto& menu,
                                             bool is_horizontal_layout) {
-  int numCandidates = static_cast<int>(menu.candidates.size());
-  auto jCandidates = JRef<jobjectArray>(
+  const jsize numCandidates = static_cast<jsize>(menu.candidates.size());
+  jobjectArray jCandidates = checkJniObject(
       env,
-      env->NewObjectArray(numCandidates, GlobalRef->CandidateProto, nullptr));
-  for (int i = 0; i < numCandidates; ++i) {
-    auto jCandidate =
-        JRef(env, rimeCandidateToJObject(env, menu.candidates[i]));
-    env->SetObjectArrayElement(jCandidates, i, jCandidate);
+      env->NewObjectArray(numCandidates, GlobalRef->CandidateProto, nullptr),
+      "Failed to allocate paged candidate array");
+  for (jsize i = 0; i < numCandidates; ++i) {
+    JRef<jobject> jCandidate(env,
+                             rimeCandidateToJObject(env, menu.candidates[i]));
+    env->SetObjectArrayElement(jCandidates, i, jCandidate.get());
   }
-  return env->NewObject(GlobalRef->CandidatesPaged,
-                        GlobalRef->CandidatesPagedInit, menu.pageNumber != 0,
-                        !menu.isLastPage, is_horizontal_layout,
-                        menu.highlightedCandidateIndex, *jCandidates);
+  JRef<jobjectArray> candidatesRef(env, jCandidates);
+  jobject result = env->NewObject(
+      GlobalRef->CandidatesPaged, GlobalRef->CandidatesPagedInit,
+      menu.pageNumber != 0, !menu.isLastPage, is_horizontal_layout,
+      menu.highlightedCandidateIndex, *candidatesRef);
+  return checkJniObject(env, result, "Failed to construct Candidates.Paged");
 }
 
 inline jobject rimeContextToJObject(JNIEnv* env, const ContextProto& context) {
-  return env->NewObject(GlobalRef->ContextProto, GlobalRef->ContextProtoInit,
-                        rimeCompositionToJObject(env, context.composition),
-                        *JString(env, context.input), context.caretPos);
+  JRef<jobject> composition(env,
+                            rimeCompositionToJObject(env, context.composition));
+  JString input(env, context.input);
+  jobject result =
+      env->NewObject(GlobalRef->ContextProto, GlobalRef->ContextProtoInit,
+                     composition.get(), *input, context.caretPos);
+  return checkJniObject(env, result, "Failed to construct ContextProto");
 }
 
 inline jobject rimeStatusToJObject(JNIEnv* env, const StatusProto& status) {
-  return env->NewObject(GlobalRef->StatusProto, GlobalRef->StatusProtoInit,
-                        *JString(env, status.schemaId),
-                        *JString(env, status.schemaName), status.isDisabled,
-                        status.isComposing, status.isAsciiMode,
-                        status.isFullShape, status.isSimplified,
-                        status.isTraditional, status.isAsciiPunct);
+  JString schemaId(env, status.schemaId);
+  JString schemaName(env, status.schemaName);
+  jobject result = env->NewObject(
+      GlobalRef->StatusProto, GlobalRef->StatusProtoInit, *schemaId,
+      *schemaName, status.isDisabled, status.isComposing, status.isAsciiMode,
+      status.isFullShape, status.isSimplified, status.isTraditional,
+      status.isAsciiPunct);
+  return checkJniObject(env, result, "Failed to construct StatusProto");
 }
 
 inline jobject rimeResponseToJObject(JNIEnv* env, jobject commit,
                                      jobject composition, jobject candidates,
                                      jobject status) {
-  return env->NewObject(GlobalRef->RimeResponse, GlobalRef->RimeResponseInit,
-                        commit, composition, candidates, status);
+  jobject result =
+      env->NewObject(GlobalRef->RimeResponse, GlobalRef->RimeResponseInit,
+                     commit, composition, candidates, status);
+  return checkJniObject(env, result, "Failed to construct RimeResponse");
 }
