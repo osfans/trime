@@ -76,5 +76,16 @@ class ThemeScope internal constructor(
         borderPx: Int = 0,
         cornerRadius: Float = 0f,
         alpha: Int = 255,
-    ): Drawable? = ColorManager.resolveDecorDrawable(this, colorKey, borderColorKey, borderPx, cornerRadius, alpha)
+        targetWidth: Int = 0,
+        targetHeight: Int = 0,
+    ): Drawable? = ColorManager.resolveDecorDrawable(
+        this,
+        colorKey,
+        borderColorKey,
+        borderPx,
+        cornerRadius,
+        alpha,
+        targetWidth,
+        targetHeight,
+    )
 }

@@ -442,7 +442,12 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         super.onTrimMemory(level)
         // Built keyboards are rebuildable at any time, so any memory pressure is a good
         // moment to drop the ones that are not currently shown.
-        inputView?.trimMemory()
+        inputView?.trimMemory(level)
+    }
+
+    override fun onWindowShown() {
+        super.onWindowShown()
+        inputView?.restoreDrawablesAfterTrim()
     }
 
     override fun onDestroy() {

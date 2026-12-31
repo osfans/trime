@@ -6,6 +6,7 @@
 package com.osfans.trime.ime.core
 
 import android.annotation.SuppressLint
+import android.content.ComponentCallbacks2
 import android.graphics.Rect
 import android.os.Build
 import android.view.ContextThemeWrapper
@@ -26,6 +27,7 @@ import com.osfans.trime.core.CompositionProto
 import com.osfans.trime.core.RimeMessage
 import com.osfans.trime.daemon.RimeConnection
 import com.osfans.trime.data.prefs.AppPrefs
+import com.osfans.trime.data.theme.ColorManager
 import com.osfans.trime.data.theme.Theme
 import com.osfans.trime.data.theme.ThemeScope
 import com.osfans.trime.ime.bar.InputBarDelegate
@@ -251,9 +253,25 @@ class InputView(
         keyboardBackground.imageDrawable = scope.drawable("keyboard_background", width, height)
     }
 
-    /** Releases the built keyboards that are not currently shown. */
-    fun trimMemory() {
+    private var drawablesTrimmed = false
+
+    /** Releases cached keyboards and, when hidden, image drawables and bitmap caches. */
+    fun trimMemory(level: Int) {
         keyboardPage.trimCache()
+        if (level < ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) return
+        drawablesTrimmed = true
+        keyboardPage.releaseKeyDrawables()
+        keyboardBackground.imageDrawable = null
+        inputBar.releaseDrawables()
+        ColorManager.trimMemory(level)
+    }
+
+    /** Rebuilds image drawables released by [trimMemory] when the window is shown again. */
+    fun restoreDrawablesAfterTrim() {
+        if (!drawablesTrimmed) return
+        drawablesTrimmed = false
+        inputBar.refreshColors()
+        refreshKeyboardBackground()
     }
 
     init {
