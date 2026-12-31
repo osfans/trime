@@ -138,16 +138,39 @@ class Key(
             @Suppress("UNCHECKED_CAST")
             return value as T
         }
+
+        fun clear() {
+            generation = Long.MIN_VALUE
+            value = null
+        }
     }
 
     private fun <T> schemeColor(resolve: () -> T) = SchemeColorCache(resolve)
 
-    private val keyBackground by schemeColor { getDrawable({ keyBackColor }, "key_back_color") }
-    private val offKeyBackground by schemeColor { getDrawable("off_key_back_color") ?: keyBackground }
-    private val onKeyBackground by schemeColor { getDrawable("on_key_back_color") ?: keyBackground }
-    private val hlKeyBackground by schemeColor { getDrawable({ hilitedKeyBackColor }, "hilited_key_back_color") }
-    private val hlOffKeyBackground by schemeColor { getDrawable("hilited_off_key_back_color") ?: hlKeyBackground }
-    private val hlOnKeyBackground by schemeColor { getDrawable("hilited_on_key_back_color") ?: hlKeyBackground }
+    private val keyBackgroundCache = schemeColor { getDrawable({ keyBackColor }, "key_back_color") }
+    private val keyBackground by keyBackgroundCache
+    private val offKeyBackgroundCache = schemeColor { getDrawable("off_key_back_color") ?: keyBackground }
+    private val offKeyBackground by offKeyBackgroundCache
+    private val onKeyBackgroundCache = schemeColor { getDrawable("on_key_back_color") ?: keyBackground }
+    private val onKeyBackground by onKeyBackgroundCache
+    private val hlKeyBackgroundCache = schemeColor { getDrawable({ hilitedKeyBackColor }, "hilited_key_back_color") }
+    private val hlKeyBackground by hlKeyBackgroundCache
+    private val hlOffKeyBackgroundCache = schemeColor { getDrawable("hilited_off_key_back_color") ?: hlKeyBackground }
+    private val hlOffKeyBackground by hlOffKeyBackgroundCache
+    private val hlOnKeyBackgroundCache = schemeColor { getDrawable("hilited_on_key_back_color") ?: hlKeyBackground }
+    private val hlOnKeyBackground by hlOnKeyBackgroundCache
+
+    /** Drops cached drawables so their bitmaps can be reclaimed while the IME is hidden. */
+    fun clearCachedDrawables() {
+        listOf(
+            keyBackgroundCache,
+            offKeyBackgroundCache,
+            onKeyBackgroundCache,
+            hlKeyBackgroundCache,
+            hlOffKeyBackgroundCache,
+            hlOnKeyBackgroundCache,
+        ).forEach { it.clear() }
+    }
 
     private val keyBorderColor by schemeColor { getColor({ keyBorderColor }, "key_border_color") }
     private val offKeyBorderColor by schemeColor { getColor("off_key_border_color", keyBorderColor) }

@@ -22,20 +22,37 @@ import java.nio.ByteOrder
 object NinePatchBitmapFactory {
     private const val NO_COLOR = 0x00000001
 
+    /** Trimmed pixels and slice geometry shared by every drawable for one source image. */
+    class PreparedNinePatch internal constructor(
+        val bitmap: Bitmap,
+        val rangeListX: List<Range>,
+        val rangeListY: List<Range>,
+    )
+
+    fun prepare(bitmap: Bitmap): PreparedNinePatch {
+        val rangeLists = checkBitmap(bitmap)
+        return PreparedNinePatch(
+            bitmap = trimBitmap(bitmap),
+            rangeListX = rangeLists.rangeListX,
+            rangeListY = rangeLists.rangeListY,
+        )
+    }
+
     fun createNinePatchDrawable(
         res: Resources?,
         bitmap: Bitmap,
-    ): NinePatchDrawable {
-        val rangeLists = checkBitmap(bitmap)
-        val trimedBitmap = trimBitmap(bitmap)
-        return createNinePatchWithCapInsets(
-            res,
-            trimedBitmap,
-            rangeLists.rangeListX,
-            rangeLists.rangeListY,
-            null,
-        )
-    }
+    ): NinePatchDrawable = createNinePatchDrawable(res, prepare(bitmap))
+
+    fun createNinePatchDrawable(
+        res: Resources?,
+        prepared: PreparedNinePatch,
+    ): NinePatchDrawable = createNinePatchWithCapInsets(
+        res,
+        prepared.bitmap,
+        prepared.rangeListX,
+        prepared.rangeListY,
+        null,
+    )
 
     private fun createNinePatchWithCapInsets(
         res: Resources?,

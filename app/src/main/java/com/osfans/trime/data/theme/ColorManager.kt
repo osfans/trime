@@ -4,6 +4,7 @@
 
 package com.osfans.trime.data.theme
 
+import android.content.ComponentCallbacks2
 import android.content.res.Configuration
 import android.content.res.Resources
 import android.graphics.Bitmap
@@ -51,6 +52,8 @@ object ColorManager {
 
     private var bitmapCache: LruCache<String, Bitmap>? = null
 
+    private var ninePatchCache: HashMap<String, NinePatchBitmapFactory.PreparedNinePatch>? = null
+
     private var generation = 0L
 
     /**
@@ -93,6 +96,7 @@ object ColorManager {
                     value: Bitmap,
                 ): Int = value.byteCount / 1024
             }
+        ninePatchCache = HashMap()
     }
 
     fun onSystemNightModeChange(isNight: Boolean) {
@@ -109,6 +113,7 @@ object ColorManager {
      */
     fun attachTheme(theme: Theme) {
         bitmapCache?.evictAll()
+        ninePatchCache?.clear()
         scope = ThemeScope(theme)
         activateScheme(notify = false)
     }
@@ -218,26 +223,33 @@ object ColorManager {
         targetHeight: Int,
     ): Drawable? {
         val path = resolveImageFilePath(scope, value)
-        val isNinePatch = path.endsWith(".9.png")
+        if (path.endsWith(".9.png")) return ninePatchDrawable(path)
+        val bitmap = loadBitmap(path, targetWidth, targetHeight) ?: return null
+        return bitmap.toDrawable(Resources.getSystem())
+    }
+
+    /**
+     * A source nine-patch is trimmed once and every key shares the trimmed
+     * bitmap through its own [NinePatchDrawable]. Building a fresh trim for
+     * each key copied the whole image once per key (e.g. 36 x 510x510 bitmaps).
+     */
+    private fun ninePatchDrawable(path: String): Drawable? {
+        ninePatchCache?.get(path)?.let { prepared ->
+            return NinePatchBitmapFactory.createNinePatchDrawable(Resources.getSystem(), prepared)
+        }
         // A nine-patch carries its slice geometry in the PNG itself, so it has
         // to keep its original resolution; sampling it would break the chunks.
-        val bitmap =
-            loadBitmap(
-                path,
-                if (isNinePatch) 0 else targetWidth,
-                if (isNinePatch) 0 else targetHeight,
-            ) ?: return null
-        if (isNinePatch) {
-            val chunk = bitmap.ninePatchChunk
-            return if (NinePatch.isNinePatchChunk(chunk)) {
-                // for compiled nine patch image
-                NinePatchDrawable(Resources.getSystem(), bitmap, chunk, Rect(), null)
-            } else {
-                // for source nine patch image
-                NinePatchBitmapFactory.createNinePatchDrawable(Resources.getSystem(), bitmap)
-            }
+        val bitmap = loadBitmap(path, 0, 0) ?: return null
+        val chunk = bitmap.ninePatchChunk
+        if (NinePatch.isNinePatchChunk(chunk)) {
+            // Compiled nine-patch: the bitmap itself is the source of truth.
+            return NinePatchDrawable(Resources.getSystem(), bitmap, chunk, Rect(), null)
         }
-        return bitmap.toDrawable(Resources.getSystem())
+        val prepared = runCatching { NinePatchBitmapFactory.prepare(bitmap) }.getOrNull() ?: return null
+        // The source bitmap is only needed to derive the trim and chunk data.
+        bitmapCache?.remove(path)
+        ninePatchCache?.put(path, prepared)
+        return NinePatchBitmapFactory.createNinePatchDrawable(Resources.getSystem(), prepared)
     }
 
     /**
@@ -362,7 +374,9 @@ object ColorManager {
         borderPx: Int,
         cornerRadius: Float,
         alpha: Int,
-    ): Drawable? = when (val drawable = resolveDrawable(scope, colorKey)) {
+        targetWidth: Int = 0,
+        targetHeight: Int = 0,
+    ): Drawable? = when (val drawable = resolveDrawable(scope, colorKey, targetWidth, targetHeight)) {
         is GradientDrawable ->
             drawable.also {
                 it.cornerRadius = cornerRadius
@@ -377,5 +391,19 @@ object ColorManager {
             }
 
         else -> drawable?.also { it.alpha = MathUtils.clamp(alpha, 0, 255) }
+    }
+
+    /**
+     * Drops image caches when the keyboard UI is hidden. Callers must first
+     * clear drawables held by views and keys so the bitmaps become unreachable.
+     */
+    fun trimMemory(level: Int) {
+        if (level < ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) return
+        ninePatchCache?.clear()
+        bitmapCache?.evictAll()
+        // Bitmap pixel memory is released by native allocation cleanup. The
+        // explicit collection makes the large evicted bitmaps reclaimable now
+        // instead of during a later foreground allocation.
+        Runtime.getRuntime().gc()
     }
 }

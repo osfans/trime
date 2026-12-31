@@ -387,6 +387,13 @@ class KeyboardPage(di: DI) :
         cachedKeyboards[currentKeyboardId] = current
     }
 
+    /** Drops drawables cached by every built keyboard's keys. */
+    fun releaseKeyDrawables() {
+        cachedKeyboards.values.forEach { (keyboard, _) ->
+            keyboard.keys.forEach { it.clearCachedDrawables() }
+        }
+    }
+
     fun switchKeyboard(to: String) {
         val baseId = resolveBaseKeyboard(to)
         val target = resolveKeyboardId(baseId)
