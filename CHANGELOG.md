@@ -2,6 +2,169 @@
 
 All notable changes to this project will be documented in this file.
 
+## [3.3.14] - 2027-01-01
+
+### 🚀 Features
+
+- *(prefs)* Add floating keyboard preferences
+- *(core)* Add floating keyboard geometry helpers
+- *(core)* Add floating keyboard mode detection
+- *(core)* Add floating keyboard resources
+- *(keyboard)* Lay out the keyboard for the floating card
+- *(core)* Add the floating keyboard delegate
+- *(core)* Keep popups touchable and report floating insets
+- *(core)* Show the keyboard as a floating card
+- *(core)* Add the floating keyboard toggle
+- *(ime)* Keep a rime session per app
+- *(ime)* Give the expanded candidates their own action column
+- *(ime)* Support private mode with librime
+- *(crash)* Add crash report screen and notification fallback
+- *(crash)* Add local ACRA report sender
+- *(crash)* Bootstrap ACRA and restore pending reports
+- *(res)* Add material symbols icons and compose ui strings
+- *(theme)* Adopt material 3 with dynamic color
+- *(branding)* Refresh app and status icons
+- *(ui)* Reduce Material 3 corner radii
+- *(ime)* Scroll and page the inline candidate row
+- *(ui)* Add floating keyboard material symbols
+- *(ime)* Add floating keyboard action rail
+- *(ime)* Redesign floating keyboard layout and gestures
+- *(ime)* Add collapse option to switch menu
+
+### 🐛 Bug Fixes
+
+- *(theme)* Fall back from unresolved key backgrounds
+- *(popup)* Preserve complete action labels
+- *(keyboard)* Inherit default key width from theme style
+- *(keyboard)* Preserve popup keyboard grid slots
+- *(worker)* Avoid double WorkManager initialization
+- *(ime)* Show the keyboard before the first unlock
+- Fix locale regression in 41b1f890
+- *(segments)* Keep the keyboard alive when word segmentation fails
+- *(segments)* Tokenize off the main thread and debounce the preview
+- Don't generate data checksums for lint
+- *(keyboard)* Qualify host reference in floating keyboard lambdas
+- *(i18n)* Polish English strings
+- *(i18n)* Polish Simplified Chinese strings
+- *(i18n)* Polish Traditional Chinese strings
+- *(ci)* Stop Gradle daemon before Windows cache save
+- *(clipboard)* Even spacing, centred text and themed text size for entries
+- Unify the cmake version
+- *(ime)* Keep switch option labels readable on the keyboard background
+- *(keyboard)* Keep Shift across arrow-driven selection updates
+- *(ime)* Keep key popups above the floating keyboard card
+- Apply regex replacements in removeRegexSet
+- *(kotlin)* Handle discarded return values flagged by Kotlin 2.5
+- *(ime)* Commit printable virtual key characters via commitText (#2269)
+- Fix regression with debug build in librime
+- *(prefs)* Avoid writing preferences from getters
+- *(storage)* Require valid external storage access for sync mode
+- *(ime)* Detect enabled and selected ime reliably
+- *(jni)* Harden JNI boundaries and lifecycle
+- *(composition)* Decouple preedit overlay from floating keyboard
+- *(theme)* Reduce bitmap memory in keyboard rendering
+
+### 🚜 Refactor
+
+- *(clipboard)* Split clipboard and favorites into one database
+- *(clipboard)* Rename UI-layer beans to entities
+- *(theme)* Drop the fake limits on the font caches
+- *(ui)* Build the setup page arguments explicitly
+- *(i18n)* Use plurals for count messages
+- *(java)* Rename interface RimeSession to RimeConnection
+- *(ime)* Rename board windows to pages
+- *(ime)* Host pages in one slot and navigate by routes
+- *(candidates)* Start the expanded grid from the first candidate
+- Give test seams a natural home
+- *(prefs)* Remove stale enum delegate TODO
+- *(core)* Resolve key syms with meta state
+- *(keyboard)* Move layout calculation to KeyboardView
+- *(symbol)* Reuse keyboard key views for liquid fixed bar
+- Remove unused RecyclerView instance in compact candidates
+- *(crash)* Drop obsolete crash handling from LogActivity
+- *(prefs)* Decouple preference metadata from androidx preference
+- *(settings)* Migrate settings and standalone screens to compose
+- *(main)* Migrate main shell and test input panel to compose
+- *(crash)* Migrate crash report screen to compose
+- *(log)* Migrate log viewer to compose
+- *(setup)* Migrate setup flow to compose
+- *(settings)* Add internal preference framework
+- *(settings)* Migrate standard preference screens
+- *(settings)* Migrate profile and clean up preference ui
+- *(ui)* Remove redundant keyboard hide controls
+- *(ui)* Remove obsolete floating keyboard drawables
+
+### 📚 Documentation
+
+- Revive the outdated readme
+- Update AUTHORS with top 20 contributors
+- Upgrade to Contributor Covenant 3.0
+- *(keyboard)* Document shifted symbol label limitation
+- Remove spdlog and fmt from library lists
+
+### ⚡ Performance
+
+- *(ime)* Decode theme images at the size they are drawn
+- *(ime)* Decode key backgrounds at the size of the key
+- *(ime)* Stop allocating on every key draw
+- *(ime)* Bound the number of built keyboards
+- *(ui)* Optimize Compose lazy lists and state reads
+- *(ui)* Offload I/O and batch log updates
+- *(settings)* Scope preference state and cache derived text
+
+### 🧪 Testing
+
+- Remove low-value unit tests
+- Merge and deduplicate theme unit tests
+
+### ⚙️ Miscellaneous Tasks
+
+- Bump version to 3.3.14
+- Don't trigger commit ci on tag pushes
+- Remove the obsoleted suppress
+- Upgrade librime with spdlog
+- *(i18n)* Remove unused string resources
+- Upgrade librime to 1.18.0
+- Add Chinese titles
+- Upgrade cliff.toml template
+- Upgrade librime to 1.19.0
+- Align issue templates with label taxonomy (#2285)
+- Remove dead code
+- Upgrade librime to 1.19.2
+- Upgrade librime-lua to latest
+- Upgrade librime-octagram to latest
+- Upgrade librime-predict to latest
+
+### 🏗️ Build
+
+- Upgrade Gradle wrapper to 9.8.2
+- [**breaking**] Raise minSdk to 26
+- Adapt native build to minSdk 26
+- Update AndroidX and dependencies
+- Upgrade XXPermissions to 28.3
+- Migrate native logging from glog to spdlog
+- Generate OpenCC data with a host CMake build
+- Silence CMake configure output for OpenCC data
+- *(jni)* Modernize CMake configuration
+- *(jni)* Centralize reproducible build flags
+- Stop building OpenCC tools for Android and trim the runtime
+- Prevent build hang on with stalled connection
+- Include native build config in JNI cache hash
+- Remove obsolete make targets
+- Add tag target and release tagging script
+- *(deps)* Update Gradle dependencies to latest stable versions
+- Remove deprecated multiDexEnabled flag
+- Drop redundant annotation-default-target compiler flag
+- *(jni)* Use librime built-in logging facade
+- Drop spdlog and fmt license entries
+- *(deps)* Add ACRA core dependency
+- *(deps)* Add jetpack compose and material 3 support
+- *(deps)* Drop unused androidx preference and navigation-fragment dependencies
+
+### 📦 Data
+
+- *(rime)* Replace builtin minimal schema with rime-pinyin-simp
+
 ## [3.3.13] - 2026-11-01
 
 ### 🚀 Features
@@ -131,7 +294,7 @@ All notable changes to this project will be documented in this file.
 - Upgrade librime-lua and bundled lua
 - Add 3.3.13 changelog
 
-### Build
+### 🏗️ Build
 
 - Use mutable JNI source directories API
 - Add a make target for checks
@@ -516,7 +679,7 @@ All notable changes to this project will be documented in this file.
 - Upgrade action with node 24
 - Add 3.3.8 changelog
 
-### Build
+### 🏗️ Build
 
 - Migrate deprecations in gradle 8.14
 - Add patch-apply in Makefile
@@ -625,7 +788,7 @@ All notable changes to this project will be documented in this file.
 - Upgrade upload action to v5
 - Add 3.3.7 changelog
 
-### Deps
+### 💼 Other
 
 - Drop snappy
 
@@ -680,8 +843,6 @@ All notable changes to this project will be documented in this file.
 - Update dependencies
 - Update ndk
 - Upgrade rime to 1.14.0
-- Update ktlint to 1.7.1
-- Update the git blame ignore
 - Add 3.3.6 changelog
 
 ## [3.3.5] - 2025-07-01
@@ -866,7 +1027,7 @@ All notable changes to this project will be documented in this file.
 - Upgrade librime to 1.13.1
 - Add 3.3.3 changelog
 
-### Build
+### 🏗️ Build
 
 - Always overwrite files when install OpenCC data
 - Remove UseZGC option for gradle
@@ -874,7 +1035,7 @@ All notable changes to this project will be documented in this file.
 - Add more app shrinking settings
 - Re-enable developers use file(s) to store sign key properties
 
-### Reforce
+### 💼 Other
 
 - *(key)* Reduce redundant code, 'ascii' support 'send_bindings'
 
@@ -973,7 +1134,7 @@ All notable changes to this project will be documented in this file.
 - Upgrade ktlint to 1.5.0
 - Add 3.3.2 changelog
 
-### Build
+### 🏗️ Build
 
 - Try to adjust gradle jvm arguments
 - Refactor build process
@@ -1042,8 +1203,6 @@ All notable changes to this project will be documented in this file.
 - Bump version to 3.3.1
 - Remove google java format
 - Upgrade ktlint to 1.3.1
-- Format with ktlint 1.3.1
-- Ignore code format patches within git blame
 - Share copyright profile
 - Update native dependencies
 - Upgrade opencc data
@@ -1053,7 +1212,7 @@ All notable changes to this project will be documented in this file.
 - Switch to macOS 15 runner
 - Add 3.3.1 changelog
 
-### Build
+### 🏗️ Build
 
 - Implement OpenCCDataPlugin to install OpenCC data
 - Remove rules for installing OpenCC data in Makefile
@@ -1228,7 +1387,7 @@ All notable changes to this project will be documented in this file.
 - Upgrade boost to 1.85.0
 - Upgrade gradle to 8.8
 
-### Build
+### 🏗️ Build
 
 - Upgrade kotlin to 2 and more
 
@@ -1385,16 +1544,81 @@ All notable changes to this project will be documented in this file.
 - Add changelog target
 - Update changelog of 3.2.18
 
-### Build
+### 🏗️ Build
 
+- Drop koin dependency injection framework
 - *(jni)* Remove unneeded boost dependencies
 - *(jni)* Remove unused compile definitions
 
-### Build,refactor
-
-- Drop koin dependency injection framework
-
 ## [3.2.17] - 2024-02-26
+
+### 🚀 Features
+
+- Support long press key vibration
+- Built in default fallback colors
+- Request notification permission on Android 13
+
+### 🐛 Bug Fixes
+
+- Crash with Koin on LiquidKeyboard (#1231)
+- The keyboard overlapping with the navigation bar
+- Invalid keyboard lock
+- Random crash on select LiquidKeyboard tab
+- Apply correct unit for the text size of `Paint`s (#1252)
+- No koin definitions found when recreating InputView
+- Determine whether to follow the system's night mode switching color scheme
+- *(jni)* Wrong integer type conversion
+- *(setting)* Add missing value of candidate quantity
+- Horizontal alignment of candidate items
+- Space key label set as a scheme name
+- Failed to load theme which include default theme's fallback_colors
+- Keyboard layout mismatched
+- Popup window cannot close
+- Avoid reading ENABLED_INPUT_METHODS on 34+
+
+### 🚜 Refactor
+
+- Enable edge-to-edge display for activities with builtin method
+- Adjust app theme color palette
+- Try to improve key press vibrate feedback
+- Kotlinify symbol
+- *(symbol)* Use data class to make life easier
+- *(symbol)* Increase adapters' code quality
+- *(symbol)* Singleton TabManager
+- Kotlinify ScrollView.java
+- Kotlinify Composition.java
+- Kotlinify Candidate.java
+- Tidy Candidate.kt
+- Tidy Composition.kt
+- Tidy ScrollView.kt
+- Update APIs of the custom dimensions util
+- Remove redundant variables in Trime service
+- Separate color management from theme
+- Migrate to continue using exact alarms above Android 13
+- Other refactors to adapt Android 14
+- Remove alias of the input method service
+
+### ⚡ Performance
+
+- Cache used Event
+- Reduce duplicate binding of keyboard to inputView
+- Speed up recycler view Adapter
+- Adjust the RecyclerView cache size
+
+### ⚙️ Miscellaneous Tasks
+
+- *(release-ci)* Fix wrong tag match pattern on push event
+- *(README.md)* Remove community information
+- Remove specified buildABI in gradle.properties
+- Upgrade gradle to 8.6
+- Rebase to dev branch
+- Update targetSdk version to 34 (Android 14)
+
+### 🏗️ Build
+
+- Set builder as unknown on error or getting empty
+
+## [3.2.17-beta1] - 2024-02-09
 
 ### 🚀 Features
 
@@ -1403,9 +1627,6 @@ All notable changes to this project will be documented in this file.
 - Request storage permission in setup
 - Support font family
 - Reveal the keyboard background when navigation bar is visible
-- Support long press key vibration
-- Built in default fallback colors
-- Request notification permission on Android 13
 
 ### 🐛 Bug Fixes
 
@@ -1437,21 +1658,6 @@ All notable changes to this project will be documented in this file.
 - Enter label was empty after changing theme or color in place
 - Incorrect navigation bar appearance in the activities of the app
 - Potential NPE crash on window shown
-- Crash with Koin on LiquidKeyboard (#1231)
-- The keyboard overlapping with the navigation bar
-- Invalid keyboard lock
-- Random crash on select LiquidKeyboard tab
-- Apply correct unit for the text size of `Paint`s (#1252)
-- No koin definitions found when recreating InputView
-- Determine whether to follow the system's night mode switching color scheme
-- *(jni)* Wrong integer type conversion
-- *(setting)* Add missing value of candidate quantity
-- Horizontal alignment of candidate items
-- Space key label set as a scheme name
-- Failed to load theme which include default theme's fallback_colors
-- Keyboard layout mismatched
-- Popup window cannot close
-- Avoid reading ENABLED_INPUT_METHODS on 34+
 
 ### 🚜 Refactor
 
@@ -1484,25 +1690,6 @@ All notable changes to this project will be documented in this file.
 - Bind composition view into its popup window
 - Simplify reset processes when changing theme or keyboard settings
 - Fill the entire keyboard view with keyboard background
-- Enable edge-to-edge display for activities with builtin method
-- Adjust app theme color palette
-- Try to improve key press vibrate feedback
-- Kotlinify symbol
-- *(symbol)* Use data class to make life easier
-- *(symbol)* Increase adapters' code quality
-- *(symbol)* Singleton TabManager
-- Kotlinify ScrollView.java
-- Kotlinify Composition.java
-- Kotlinify Candidate.java
-- Tidy Candidate.kt
-- Tidy Composition.kt
-- Tidy ScrollView.kt
-- Update APIs of the custom dimensions util
-- Remove redundant variables in Trime service
-- Separate color management from theme
-- Migrate to continue using exact alarms above Android 13
-- Other refactors to adapt Android 14
-- Remove alias of the input method service
 
 ### 📚 Documentation
 
@@ -1516,10 +1703,6 @@ All notable changes to this project will be documented in this file.
 - Reduce duplicate keyboard loading
 - Split keyboard from the event
 - Caching used fonts
-- Cache used Event
-- Reduce duplicate binding of keyboard to inputView
-- Speed up recycler view Adapter
-- Adjust the RecyclerView cache size
 
 ### ⚙️ Miscellaneous Tasks
 
@@ -1543,34 +1726,21 @@ All notable changes to this project will be documented in this file.
 - Add F-Droid to About page
 - Update liquidkeyboard in assets theme
 - *(commit-ci)* Add runner os name as the suffix of jni artifacts
-- *(release-ci)* Fix wrong tag match pattern on push event
-- *(README.md)* Remove community information
-- Remove specified buildABI in gradle.properties
-- Upgrade gradle to 8.6
-- Rebase to dev branch
-- Update targetSdk version to 34 (Android 14)
 
-### Build
+### 🏗️ Build
 
 - Adjust gradle properties
 - Update deprecated gradle feature usages
 - Try to remove redundant guava dependency
 - Implement native convention plugins
+- Allow to specify a array of target ABIs
 - Keep apks splitted by ABI with release build type
 - Implement the gradle task to calculate native cache hash
 - Remove unneeded scripts
 - Try to make build reproduciable
 - Change to archiveBaseName
-- Support Java 21 compile
-- Set builder as unknown on error or getting empty
-
-### Build,ci
-
-- Allow to specify a array of target ABIs
-
-### Build,refactor
-
 - Change the way to resolve keystore.properties file
+- Support Java 21 compile
 
 ## [3.2.16] - 2024-01-01
 
@@ -1681,7 +1851,7 @@ All notable changes to this project will be documented in this file.
 - Fix typo in cache hash script
 - Add new contributors to author
 
-### Build
+### 🏗️ Build
 
 - *(jni)* Try to replace boost git submodule with source tarball
 - *(jni)* More neat way to find headers
@@ -1707,7 +1877,6 @@ All notable changes to this project will be documented in this file.
 - Bump version to 3.2.15
 - Upgrade rime to 1.9.0
 - Upgrade ktlint to 1.0.1
-- Format code with ktlint 1.0.1
 
 ## [3.2.14] - 2023-08-31
 
@@ -1764,7 +1933,7 @@ All notable changes to this project will be documented in this file.
 
 - Bump version to 3.2.13
 
-### Add
+### 💼 Other
 
 - Monochrome icon for Android 13+ devices
 
@@ -1835,7 +2004,6 @@ All notable changes to this project will be documented in this file.
 - Update getting stared and third party library info in README
 - Update targetSdkVersion to 33
 - Bump version to 3.2.12
-- Apply latest ktlint format
 - Upgrade spotless to 6.16.0
 - Upgrade google format to 1.16.0
 - Upgrade ktlint to 0.48.2
@@ -1856,14 +2024,11 @@ All notable changes to this project will be documented in this file.
 - *(ci)* Replace cache check file
 - Upgrade gralde to 8.1.1
 
-### Build
+### 🏗️ Build
 
 - *(build.gradle,res)* Append suffix to debug type package
-- Register clean up tasks
-
-### Build,refactor
-
 - Migrate build configuration from Groovy to KTS
+- Register clean up tasks
 
 ## [3.2.11] - 2023-02-28
 
@@ -1922,11 +2087,11 @@ All notable changes to this project will be documented in this file.
 - Update dependencies and compile sdk version
 - Upgrade librime to 1.8.5
 
-### Build,refactor
+### 🏗️ Build
 
 - *(ime,ui,util)* Eliminate warnings during build
 
-### Refacor
+### 💼 Other
 
 - *(data,ime)* Optimize the handling of key code/event somewhere
 
@@ -1992,7 +2157,7 @@ All notable changes to this project will be documented in this file.
 - Upgrade opencc to 1.1.5
 - Upgrade opencc to 1.1.6
 
-### Build
+### 🏗️ Build
 
 - *(jni)* Remove capnproto module
 - *(jni)* Replace miniglog with glog bundled by librime
@@ -2237,7 +2402,7 @@ All notable changes to this project will be documented in this file.
 - Replace name of submodule with repo name
 - Upload arm64_v8a apk and librime_jni.so
 
-### Pref
+### 💼 Other
 
 - Keyboard support dark/light mode
 - Preference add auto dark switch
@@ -2448,7 +2613,7 @@ All notable changes to this project will be documented in this file.
 - Upgrade ndk to 23.1.7779620
 - Update outdated authors file
 
-### Pref
+### 💼 Other
 
 - *(core)* Remove unnecessary `finishComposingText`
 
@@ -2517,7 +2682,7 @@ All notable changes to this project will be documented in this file.
 - Migrate workflows from adopt to temurin
 - Rename workflow to same style
 
-### Utils
+### 💼 Other
 
 - `ImeUtils`: new, move from PrefMainActivity's companion object
 - `StringUtils`: rename to fix typo
@@ -2601,8 +2766,6 @@ All notable changes to this project will be documented in this file.
 - Downgrade Gradle build tool temperately due to GitHub Actions failure
 - Drop deprecated code and apply new methods
 - Update library licenses
-- Format all java code by spotless
-- Format all kotlin code by spotless
 - Clean make file icon target
 - Add spotless target
 - Enable spotless code style check
@@ -2627,16 +2790,13 @@ All notable changes to this project will be documented in this file.
 
 - Keep `Deploy` button a text
 
-### EP
+### 💼 Other
 
 - Complete Dark Mode
-
-### Categories
-
-- Move a bunch of classes to their package
-
-### Core
-
+- *(settings)* Switching UI mode doesn't need to relaunch the app anymore
+- Use appcompat widgets as many as possible
+- *(icon)* Make icon more adaptive
+- *(ui mode)* More standard night mode control
 - Add a helper to organize SharedPreferences
 - `Preferences`: unify related Preference items `key` naming style
 - Use a custom Application class
@@ -2644,56 +2804,23 @@ All notable changes to this project will be documented in this file.
 - `Preferences`: adjust some necessary places
 - Add a new effect manager
 - `Speech.java`: optimization
-- `Trime.java`: optimization (partly)
-
-### Enums
-
+- `IntentReveiver.java`: optimization
+- `Config.java`: optimization (partly)
+- Add a new keyboard manager
+- `xScrollView.java`: a little adjustment
+- `AppVersionUtil.kt`: optimization
 - `WindowPositionType`: a little adjustment
-
-### Global
-
+- `Trime.java`: optimization (partly)
+- `Config.java`: optimization (partly)
+- A little optimization to several classes
+- Move a bunch of classes to their package
+- Reorganize about page
+- Show uses library licenses
 - `TrimeApplication.kt`: wrap code with `try` block
 - Plant the Timber log tree
 - Apply the Timber log tool
-
-### Improve
-
-- *(settings)* Switching UI mode doesn't need to relaunch the app anymore
-- Use appcompat widgets as many as possible
-- *(icon)* Make icon more adaptive
-- *(ui mode)* More standard night mode control
-
-### Keyboard
-
-- Add a new keyboard manager
-
-### Multi
-
-- A little optimization to several classes
-
-### Settings
-
-- Reorganize about page
-- Show uses library licenses
-
-### Setup
-
-- `IntentReveiver.java`: optimization
-- `Config.java`: optimization (partly)
-- `Config.java`: optimization (partly)
-
-### Text
-
-- `xScrollView.java`: a little adjustment
-
-### Ui
-
 - Support set navigation bar color following the activity or window
 - Drop unnecessary wrap up in the last commit
-
-### Util
-
-- `AppVersionUtil.kt`: optimization
 
 ## [3.2.1] - 2021-06-08
 
@@ -2710,7 +2837,7 @@ All notable changes to this project will be documented in this file.
 - Upgrade cmake to sdk built-in 3.18.1
 - Upgrade gradle to 7.0.2
 
-### Fix
+### 💼 Other
 
 - Charset_filter doesn't work after librime(1.6.1)
 
@@ -2834,7 +2961,7 @@ All notable changes to this project will be documented in this file.
 - Rename last commit action
 - Add new contributor[ci skip]
 
-### Fix
+### 💼 Other
 
 - Crash when key_vibrate_duration is 0
 
@@ -3011,7 +3138,6 @@ All notable changes to this project will be documented in this file.
 - *(CMake)* Unify the CMake command style
 - *(import)* Optimize all java import by android studio tool
 - *(override)* Add missing override annotation with lint tool
-- *(format)* Format all java file with google format command tool
 
 ### ⚙️ Miscellaneous Tasks
 
@@ -3089,12 +3215,9 @@ All notable changes to this project will be documented in this file.
 - Remove glog link
 - *(librime)* Update librime to 1.3.2
 
-### Jni
+### 💼 Other
 
 - Fix build break for marisa
-
-### Key/shift_lock
-
 - Shift鎖定
 
 ## [3.0.1] - 2017-02-10
@@ -3192,25 +3315,7 @@ All notable changes to this project will be documented in this file.
 - Remove duplicated Chinese trime file
 - Dynamic version code according to commit number
 
-### Candidate_padding
-
-- 內邊距
-
-### Candidate_spacing
-
-- 候選間距
-
-### Candidate_use_cursor
-
-- 高亮候選項
-
-### Chord
-
-- *(jni)* Update OpenCC
-- *(jni)* Update librime
-- Dynamic version name and code
-
-### Jni
+### 💼 Other
 
 - Update yaml-cpp to 0.5.3
 - Update librime
@@ -3218,6 +3323,8 @@ All notable changes to this project will be documented in this file.
 - Update OpenCC 1.0.3-1
 - Update librime
 - Select_candidate_on_current_page
+- 打包rime.dll時不包括目錄
+- 解決rime_console編譯問題
 - Default not BOOST_USE_SIGNALS2
 - Update OpenCC 1.0.4
 - Default not BOOST_USE_SIGNALS2
@@ -3226,88 +3333,33 @@ All notable changes to this project will be documented in this file.
 - Update librime
 - Update librime and opencc
 - Update librime and OpenCC
+- Control+Shift+1）切換到下一方案
+- 候選間距
+- 英文數字字體
 - Update to boost 1.61.0
 - Update librime
 - Fix memleak in librime_jni
-
-### Key_sound_volume
-
-- 按鍵音量(0~1)
-
-### Latin_font
-
-- 英文數字字體
-
-### Layout/all_phrases
-
-- 顯示所有長詞
-
-### Layout/max_entries
-
-- 懸浮窗口最大候選詞條數
-
-### Layout/max_length
-
-- 超過則換行，sticky_lines：強制換行
-
-### Linux
-
-- 解決rime_console編譯問題
-
-### Proximity_correction
-
-- 按鍵糾錯
-
-### Refatcor
-
-- *(Makefile)* Add the apk target variable
-
-### Travis
-
-- Fix build break and add ant lint
-
-### Win
-
-- 打包rime.dll時不包括目錄
-
-### Yaml
-
+- 內邊距
 - Shift不send_bindings
-
-### 句首自動大小寫
-
-- Auto_caps
-
-### 按鍵單獨顏色或標籤
-
+- 懸浮窗口最大候選詞條數
+- 高亮候選項
+- 超過則換行，sticky_lines：強制換行
 - Key_text_color、key_back_color
-
-### 默認空格右滑（Schema_switch
-
-- Control+Shift+1）切換到下一方案
+- 按鍵糾錯
+- Auto_caps
+- 顯示所有長詞
+- 按鍵音量(0~1)
+- Fix build break and add ant lint
+- *(jni)* Update OpenCC
+- *(jni)* Update librime
+- *(Makefile)* Add the apk target variable
+- Dynamic version name and code
 
 ## [3.0-beta2] - 2016-01-11
 
-### #33
-
-- Android 6.0 上請求讀寫權限
-
-### Cmake
-
-- Fix android clang
-- Add opencc tools
-- Add boost thread for win32
-
-### Code
+### 💼 Other
 
 - Prior 隱藏鍵盤
-
-### GetSelectLabels
-
-- 候選標籤
-
-### Jni
-
 - Update opencc to 1.0.3
 - Use local librime for Android
 - Fix get_version null pointer error
@@ -3320,16 +3372,7 @@ All notable changes to this project will be documented in this file.
 - Modular
 - Update librime
 - Opencc dynamic lib
-- Add libiconv 1.14
-- Update makefile
-
-### Make
-
 - Add ndk-build to ant
-- Add lint
-
-### Travis
-
 - Submodules
 - Install
 - Add ndk
@@ -3338,39 +3381,32 @@ All notable changes to this project will be documented in this file.
 - Android-23
 - Script
 - Use gradle
-
-### 命令直通車
-
+- Add lint
 - Run
-
-### 默認send_bindings
-
+- 候選標籤
+- Add libiconv 1.14
+- Update makefile
+- Fix android clang
+- Add opencc tools
+- Add boost thread for win32
+- Android 6.0 上請求讀寫權限
 - True
 
 ## [3.0-beta] - 2015-07-24
 
-### #5
-
-- 使用Clear或Escape清屏
-
-### Fix
-
-- Func name error
-- Destroy F4 menu when escape
-- Destroy F4 menu when back
-
-### Workaround
-
-- Deploy message error
-
-### Jni
+### 💼 Other
 
 - Add arm64-v8a support
 - Fix ld error
+- Func name error
+- 使用Clear或Escape清屏
+- Deploy message error
+- Destroy F4 menu when escape
+- Destroy F4 menu when back
 
 ## [3.0-alpha] - 2015-07-06
 
-### Jni
+### 💼 Other
 
 - Set android-4
 - Add miniglog
