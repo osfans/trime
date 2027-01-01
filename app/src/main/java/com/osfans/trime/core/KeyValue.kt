@@ -15,9 +15,26 @@ value class KeyValue(
 ) {
     val keyCode get() = RimeKeyMapping.valToKeyCode(value)
 
+    /**
+     * Unicode character represented by this key sym, or 0 for a non-character key
+     * (functional keys, modifiers, control characters, etc.).
+     */
+    val unicodeChar: Int
+        get() = when {
+            value in PRINTABLE_ASCII -> value
+            value in PRINTABLE_LATIN1 -> value
+            value and UNICODE_KEYSYM_FLAG != 0 -> value and UNICODE_KEYSYM_MASK
+            else -> 0
+        }
+
     override fun toString() = "0x" + value.toString(16).padStart(4, '0')
 
     companion object {
+        private val PRINTABLE_ASCII = 0x20..0x7e
+        private val PRINTABLE_LATIN1 = 0xa0..0xff
+        private const val UNICODE_KEYSYM_FLAG = 0x01000000
+        private const val UNICODE_KEYSYM_MASK = 0x00ffffff
+
         private fun isPrintableKeySym(charCode: Int): Boolean = charCode != 0 &&
             // \t and \n have different KeySym values than their char codes
             charCode != '\t'.code &&
