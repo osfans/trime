@@ -204,17 +204,15 @@ class Rime :
     override suspend fun processKey(
         value: Int,
         modifiers: UInt,
-        isVirtual: Boolean,
     ): Boolean = withInputSession(false) {
-        processKeyInner(value, modifiers.toInt(), isVirtual)
+        processKeyInner(value, modifiers.toInt())
     }
 
     override suspend fun processKey(
         value: KeyValue,
         modifiers: KeyModifiers,
-        isVirtual: Boolean,
     ): Boolean = withInputSession(false) {
-        processKeyInner(value.value, modifiers.toInt(), isVirtual)
+        processKeyInner(value.value, modifiers.toInt())
     }
 
     override suspend fun simulateKeySequence(sequence: String): Boolean = withInputSession(false) {
@@ -460,16 +458,10 @@ class Rime :
         )
     }
 
-    private fun processKeyInner(value: Int, modifiers: Int, isVirtual: Boolean): Boolean {
+    private fun processKeyInner(value: Int, modifiers: Int): Boolean {
         lastAsciiTipsText = asciiTipsText(getRimeStatus())
         val handled = processRimeKey(value, modifiers)
         emitResponse()
-        if (!handled) {
-            handleRimeMessage(
-                10, // RimeMessage.MessageType.Key,
-                arrayOf(value, modifiers, isVirtual),
-            )
-        }
         return handled
     }
 

@@ -75,7 +75,6 @@ import timber.log.Timber
 open class TrimeInputMethodService : LifecycleInputMethodService() {
     private lateinit var rime: RimeConnection
     private val jobs = Channel<Job>(capacity = Channel.UNLIMITED)
-    private val virtualKeyCharacterMap by lazy { KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD) }
 
     private val prefs = AppPrefs.defaultInstance()
     private lateinit var decorView: View
@@ -292,86 +291,6 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
             is RimeMessage.InlinePreeditMessage -> {
                 updateComposingText(it.data)
             }
-
-            is RimeMessage.KeyMessage ->
-                it.data.let msg@{
-                    if (it.isVirtual) {
-                        when (it.value.value) {
-                            RimeKeyMapping.RimeKey_Return -> {
-                                val modifiers = it.modifiers
-                                if (modifiers.shift || modifiers.ctrl || modifiers.alt || modifiers.meta) {
-                                    sendDownUpKeyEvent(
-                                        it.value.keyCode,
-                                        modifiers.metaState or meta(
-                                            alt = modifiers.alt,
-                                            shift = modifiers.shift,
-                                            ctrl = modifiers.ctrl,
-                                            meta = modifiers.meta,
-                                        ),
-                                    )
-                                } else {
-                                    handleReturnKey()
-                                }
-                            }
-
-                            else -> {
-                                val keyCode = it.value.keyCode
-                                val metaState =
-                                    it.modifiers.metaState or meta(
-                                        alt = it.modifiers.alt,
-                                        shift = it.modifiers.shift,
-                                        ctrl = it.modifiers.ctrl,
-                                        meta = it.modifiers.meta,
-                                    )
-                                val inputType = currentInputEditorInfo?.inputType ?: InputType.TYPE_NULL
-                                val text =
-                                    resolveVirtualKeyCommitText(
-                                        it.value.value,
-                                        keyCode,
-                                        it.modifiers,
-                                        metaState,
-                                        inputType,
-                                    ) { code, meta ->
-                                        virtualKeyCharacterMap.get(code, meta)
-                                    }
-                                if (text != null) {
-                                    commitText(text)
-                                } else if (keyCode != KeyEvent.KEYCODE_UNKNOWN) {
-                                    // recognized keyCode
-                                    sendDownUpKeyEvent(keyCode, metaState)
-                                    if (it.modifiers.ctrl && keyCode == KeyEvent.KEYCODE_C) clearTextSelection()
-                                } else {
-                                    if (it.value.value > 0) {
-                                        runCatching {
-                                            commitText(Character.toString(it.value.value))
-                                        }.getOrElse { t -> Timber.w(t, "Unhandled Virtual KeyEvent: $it") }
-                                    } else {
-                                        Timber.w("Unhandled Virtual KeyEvent: $it")
-                                    }
-                                }
-                            }
-                        }
-                    } else {
-                        val keyCode = it.value.keyCode
-                        if (keyCode != KeyEvent.KEYCODE_UNKNOWN) {
-                            // recognized keyCode
-                            val eventTime = SystemClock.uptimeMillis()
-                            if (it.modifiers.release) {
-                                sendUpKeyEvent(eventTime, keyCode, it.modifiers.metaState)
-                            } else {
-                                sendDownKeyEvent(eventTime, keyCode, it.modifiers.metaState)
-                            }
-                        } else {
-                            if (!it.modifiers.release && it.value.value > 0) {
-                                runCatching {
-                                    commitText(Character.toString(it.value.value))
-                                }.getOrElse { t -> Timber.w(t, "Unhandled Rime KeyEvent: $it") }
-                            } else {
-                                Timber.w("Unhandled Rime KeyEvent: $it")
-                            }
-                        }
-                    }
-                }
 
             is RimeMessage.DeployMessage -> {
                 if (it.data == RimeMessage.DeployMessage.State.Success) {
@@ -955,12 +874,82 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         if (keyVal.value != RimeKeyMapping.RimeKey_VoidSymbol) {
             val modifiers = KeyModifiers.fromKeyEvent(event)
             postRimeJob {
-                processKey(keyVal, modifiers, isVirtual = false)
+                if (!processKey(keyVal, modifiers)) {
+                    withContext(Dispatchers.Main.immediate) {
+                        handleUnhandledPhysicalKey(keyVal, modifiers)
+                    }
+                }
             }
             return true
         }
         Timber.d("Skipped KeyEvent: $event")
         return false
+    }
+
+    private fun handleUnhandledPhysicalKey(
+        keyVal: KeyValue,
+        modifiers: KeyModifiers,
+    ) {
+        val keyCode = keyVal.keyCode
+        if (keyCode != KeyEvent.KEYCODE_UNKNOWN) {
+            val eventTime = SystemClock.uptimeMillis()
+            if (modifiers.release) {
+                sendUpKeyEvent(eventTime, keyCode, modifiers.metaState)
+            } else {
+                sendDownKeyEvent(eventTime, keyCode, modifiers.metaState)
+            }
+        } else if (!modifiers.release && keyVal.value > 0) {
+            runCatching {
+                commitText(Character.toString(keyVal.value))
+            }.getOrElse { t -> Timber.w(t, "Unhandled Rime KeyEvent: $keyVal") }
+        } else {
+            Timber.w("Unhandled Rime KeyEvent: $keyVal")
+        }
+    }
+
+    /**
+     * Delivers a virtual keyboard key that Rime did not consume to the editor:
+     * printable keys are committed from [unicodeChar], while functional keys
+     * and shortcuts are forwarded as key events.
+     */
+    fun handleUnhandledVirtualKey(
+        keyCode: Int,
+        metaState: Int,
+        unicodeChar: Int,
+    ) {
+        val modifiers = KeyModifiers.fromMetaState(metaState)
+        when {
+            keyCode == KeyEvent.KEYCODE_ENTER -> handleVirtualReturnKey(modifiers)
+
+            canCommitVirtualKeyAsText(modifiers) && unicodeChar > 0 ->
+                commitText(Character.toString(unicodeChar))
+
+            keyCode != KeyEvent.KEYCODE_UNKNOWN -> forwardVirtualKeyEvent(keyCode, modifiers)
+
+            else -> Timber.w("Unhandled Virtual KeyEvent: keyCode=$keyCode unicode=$unicodeChar")
+        }
+    }
+
+    private fun handleVirtualReturnKey(modifiers: KeyModifiers) {
+        if (modifiers.shift || modifiers.ctrl || modifiers.alt || modifiers.meta) {
+            sendDownUpKeyEvent(KeyEvent.KEYCODE_ENTER, modifiers.metaState)
+        } else {
+            handleReturnKey()
+        }
+    }
+
+    private fun canCommitVirtualKeyAsText(modifiers: KeyModifiers): Boolean {
+        val inputType = currentInputEditorInfo?.inputType ?: InputType.TYPE_NULL
+        val isNullEditor = inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_NULL
+        return !isNullEditor && !modifiers.ctrl && !modifiers.alt && !modifiers.meta
+    }
+
+    private fun forwardVirtualKeyEvent(
+        keyCode: Int,
+        modifiers: KeyModifiers,
+    ) {
+        sendDownUpKeyEvent(keyCode, modifiers.metaState)
+        if (modifiers.ctrl && keyCode == KeyEvent.KEYCODE_C) clearTextSelection()
     }
 
     override fun onKeyDown(
@@ -1240,45 +1229,4 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         dialog.show()
         showingDialog = dialog
     }
-}
-
-/**
- * Resolves an unhandled virtual keyboard key event into printable text for
- * `InputConnection.commitText`, or returns `null` when it must be forwarded via
- * `InputConnection.sendKeyEvent` (`TYPE_NULL` editors, control keys, navigation keys,
- * modifier shortcuts, or combining dead keys).
- */
-internal fun resolveVirtualKeyCommitText(
-    value: Int,
-    keyCode: Int,
-    modifiers: KeyModifiers,
-    metaState: Int,
-    inputType: Int = InputType.TYPE_CLASS_TEXT,
-    unicodeLookup: (keyCode: Int, metaState: Int) -> Int,
-): String? {
-    if (inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_NULL) return null
-    if (modifiers.ctrl || modifiers.alt || modifiers.meta) return null
-
-    val needsMapLookup =
-        keyCode != KeyEvent.KEYCODE_UNKNOWN &&
-            (
-                ((modifiers.shift || modifiers.capsLock) && value !in 'A'.code..'Z'.code) ||
-                    (modifiers.numLock && keyCode in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_EQUALS)
-                )
-    if (needsMapLookup) {
-        val mapped = unicodeLookup(keyCode, metaState)
-        val isCombining = mapped and KeyCharacterMap.COMBINING_ACCENT != 0
-        return if (!isCombining &&
-            mapped > 0 &&
-            !Character.isISOControl(mapped) &&
-            mapped != KeyCharacterMap.HEX_INPUT.code &&
-            mapped != KeyCharacterMap.PICKER_DIALOG_INPUT.code
-        ) {
-            Character.toString(mapped)
-        } else {
-            null
-        }
-    }
-
-    return if (value in 0x20..0x7E) Character.toString(value) else null
 }

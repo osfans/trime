@@ -13,6 +13,7 @@ import android.widget.Toast
 import androidx.lifecycle.lifecycleScope
 import com.osfans.trime.R
 import com.osfans.trime.core.KeyModifiers
+import com.osfans.trime.core.KeyValue
 import com.osfans.trime.core.RimeApi
 import com.osfans.trime.core.RimeKeyEvent
 import com.osfans.trime.daemon.RimeConnection
@@ -39,7 +40,9 @@ import com.osfans.trime.util.buildIntentFromArgument
 import com.osfans.trime.util.customFormatDateTime
 import com.osfans.trime.util.isAsciiPrintable
 import com.osfans.trime.util.toast
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.kodein.di.DI
 import org.kodein.di.DIAware
 import org.kodein.di.instance
@@ -384,37 +387,68 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
                 keyCode == KeyEvent.KEYCODE_MOVE_HOME ||
                 keyCode == KeyEvent.KEYCODE_MOVE_END
 
-            override fun onKey(
+            private fun resolveKeySym(
                 keyEventCode: Int,
                 metaState: Int,
-            ) {
+            ): Int {
                 // An uppercase letter key (e.g. from `{x: A}`) is passed to
                 // rime as the uppercase keysym with Shift, matching what a
                 // physical keyboard reports via the unicode char, so that
                 // rime commits the uppercase letter in ascii mode as well.
                 // The generated reverse mapping would otherwise resolve e.g.
                 // KEYCODE_A to the lowercase name "a" (XK_a).
-                val value =
-                    if (metaState and KeyEvent.META_SHIFT_ON != 0 &&
-                        keyEventCode in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z
-                    ) {
-                        'A'.code + (keyEventCode - KeyEvent.KEYCODE_A) // XK_A..XK_Z
-                    } else {
-                        val name = KeyCode.codeToKeyName(keyEventCode) ?: "VoidSymbol"
-                        RimeKeyEvent.getKeycodeByName(name)
-                    }
-                val m = if (keyEventCode in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_EQUALS) {
-                    metaState or KeyEvent.META_NUM_LOCK_ON
-                } else {
-                    metaState
+                if (metaState and KeyEvent.META_SHIFT_ON != 0 &&
+                    keyEventCode in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z
+                ) {
+                    return 'A'.code + (keyEventCode - KeyEvent.KEYCODE_A)
                 }
-                val modifiers = KeyModifiers.fromMetaState(m).modifiers
+                val name = KeyCode.codeToKeyName(keyEventCode) ?: "VoidSymbol"
+                return RimeKeyEvent.getKeycodeByName(name)
+            }
+
+            private fun virtualKeyMetaState(
+                keyEventCode: Int,
+                metaState: Int,
+            ): Int = if (keyEventCode in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_EQUALS) {
+                metaState or KeyEvent.META_NUM_LOCK_ON
+            } else {
+                metaState
+            }
+
+            private fun resolveAndroidKeyCode(
+                keyEventCode: Int,
+                keySym: Int,
+            ): Int = if (KeyCode.isStandardKey(keyEventCode)) {
+                keyEventCode
+            } else {
+                KeyValue(keySym).keyCode
+            }
+
+            private fun resolveUnicodeChar(
+                keyEventCode: Int,
+                metaState: Int,
+                keySym: Int,
+            ): Int = if (KeyCode.isStandardKey(keyEventCode)) {
+                KeyValue.fromKeyCode(keyEventCode, metaState).unicodeChar
+            } else {
+                KeyValue(keySym).unicodeChar
+            }
+
+            override fun onKey(
+                keyEventCode: Int,
+                metaState: Int,
+            ) {
+                val keySym = resolveKeySym(keyEventCode, metaState)
+                val virtualMetaState = virtualKeyMetaState(keyEventCode, metaState)
+                val modifiers = KeyModifiers.fromMetaState(virtualMetaState).modifiers
+                val androidKeyCode = resolveAndroidKeyCode(keyEventCode, keySym)
+                val unicodeChar = resolveUnicodeChar(keyEventCode, virtualMetaState, keySym)
                 service.postRimeJob {
-                    if (service.hookKeyboard(keyEventCode, m)) {
+                    if (service.hookKeyboard(keyEventCode, virtualMetaState)) {
                         Timber.d("handleKey: hook")
                         return@postRimeJob
                     }
-                    if (processKey(value, modifiers)) {
+                    if (processKey(keySym, modifiers)) {
                         Timber.d("handleKey: processKey")
                         return@postRimeJob
                     }
@@ -425,6 +459,10 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
                     // other special cases
                     if (keyEventCode == KeyEvent.KEYCODE_BACK) {
                         service.requestHideSelf(0)
+                        return@postRimeJob
+                    }
+                    withContext(Dispatchers.Main.immediate) {
+                        service.handleUnhandledVirtualKey(androidKeyCode, virtualMetaState, unicodeChar)
                     }
                 }
             }

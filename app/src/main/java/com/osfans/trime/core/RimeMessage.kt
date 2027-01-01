@@ -103,18 +103,6 @@ sealed class RimeMessage<T>(
         override val messageType = MessageType.Candidate
     }
 
-    data class KeyMessage(
-        override val data: Data,
-    ) : RimeMessage<KeyMessage.Data>(data) {
-        override val messageType = MessageType.Key
-
-        data class Data(
-            val value: KeyValue,
-            val modifiers: KeyModifiers,
-            val isVirtual: Boolean,
-        )
-    }
-
     enum class MessageType {
         Unknown,
         Schema,
@@ -126,7 +114,6 @@ sealed class RimeMessage<T>(
         Menu,
         Status,
         Candidate,
-        Key,
     }
 
     companion object {
@@ -174,15 +161,6 @@ sealed class RimeMessage<T>(
 
             MessageType.Candidate ->
                 BulkCandidatesMessage(params[0] as Candidates.Bulk)
-
-            MessageType.Key ->
-                KeyMessage(
-                    KeyMessage.Data(
-                        KeyValue(params[0] as Int),
-                        KeyModifiers.of(params[1] as Int),
-                        params[2] as Boolean,
-                    ),
-                )
 
             else -> UnknownMessage(params)
         }
