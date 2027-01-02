@@ -1,3 +1,4 @@
+#include <rime/config.h>
 #include <rime_api.h>
 
 #include <string>
@@ -73,6 +74,9 @@ Java_com_osfans_trime_core_RimeConfig_closeRimeConfig(JNIEnv* env,
                                                       jlong peer) {
   TRIME_JNI_TRY
   auto* config = reinterpret_cast<RimeConfig*>(peer);
+  if (config->ptr) {
+    reinterpret_cast<rime::Config*>(config->ptr)->Save();
+  }
   rime_get_api()->config_close(config);
   delete config;
   TRIME_JNI_CATCH(env)
